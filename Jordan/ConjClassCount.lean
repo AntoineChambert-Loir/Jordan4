@@ -6,25 +6,14 @@ Authors: Antoine Chambert-Loir
 ! This file was ported from Lean 3 source module conj_class_count
 -/
 
-import Mathlib.Algebra.EuclideanDomain.Basic
-import Mathlib.Algebra.Group.Subgroup.Basic
-import Mathlib.GroupTheory.GroupAction.SubMulAction
-import Mathlib.GroupTheory.GroupAction.Embedding
-import Mathlib.GroupTheory.Perm.Cycle.Type
-import Mathlib.GroupTheory.Perm.List
-import Mathlib.GroupTheory.Perm.Cycle.Basic
-import Mathlib.GroupTheory.Perm.Cycle.Concrete
-import Mathlib.GroupTheory.GroupAction.Quotient
-import Mathlib.GroupTheory.SpecificGroups.Alternating
-import Mathlib.Data.Set.Card
--- import Jordan.NoncommCoprod
 import Jordan.PermFibration
-import Mathlib.GroupTheory.GroupAction.FixingSubgroup
-import Mathlib.Algebra.Group.Pointwise.Finset.Basic
-import Mathlib.GroupTheory.GroupAction.ConjAct
-import Mathlib.GroupTheory.Perm.Cycle.Basic
-import Mathlib.GroupTheory.Perm.Cycle.Factors
-import Mathlib.GroupTheory.Perm.Support
+import Mathlib.Algebra.Group.ConjFinite
+import Mathlib.Algebra.Order.Star.Basic
+import Mathlib.Analysis.Normed.Ring.Lemmas
+import Mathlib.CategoryTheory.Action.Concrete
+import Mathlib.GroupTheory.Perm.Centralizer
+import Mathlib.GroupTheory.SpecificGroups.Alternating
+import Mathlib.Order.CompletePartialOrder
 
 /-# Centralizer of a permutation and cardinality of conjugacy classes
   # in the symmetric and alternating groups
@@ -376,13 +365,13 @@ theorem Set.ncard_filter_eq_count {ι κ : Type*} [DecidableEq ι] [DecidableEq 
   · suffices ({x ∈ insert a s | f x = k} : Set _) =
       if f a = k then insert a ({x ∈ s | f x = k} : Set _) else ({x ∈ s | f x = k} : Set _) by
       rw [this]
-      simp only [Finset.insert_val, Finset.mem_val, Multiset.mem_map, Multiset.mem_ndinsert, exists_eq_or_imp, Multiset.ndinsert_of_not_mem has]
+      simp only [Finset.insert_val, Finset.mem_val, Multiset.mem_map, Multiset.mem_ndinsert, exists_eq_or_imp, Multiset.ndinsert_of_notMem has]
       simp only [Multiset.map_cons, Multiset.mem_cons, Multiset.mem_map, Finset.mem_val,
         Multiset.nodup_cons, not_exists, not_and, ne_eq]
       rw [Multiset.count_cons]
       by_cases h : f a = k
       · rw [if_pos h, if_pos h.symm]
-        rw [Set.ncard_insert_of_not_mem ?_ ?_]
+        rw [Set.ncard_insert_of_notMem ?_ ?_]
         simp only [add_left_inj, ih]
         -- intro ha
         · simp only [Set.mem_setOf_eq]
@@ -448,11 +437,11 @@ variable {α}
   then there is no permutation with cycle type `c` -/
 theorem Equiv.permWithCycleType_empty {c : Multiset ℕ} (hc : Fintype.card α < c.sum) :
     Equiv.permWithCycleType α c = ∅ := by
-  apply Finset.eq_empty_of_forall_not_mem
+  apply Finset.eq_empty_of_forall_notMem
   intro g
   unfold Equiv.permWithCycleType
   simp only [Set.toFinset_univ, Finset.mem_filter, Finset.mem_univ, true_and]
-  intro hg; apply lt_iff_not_le.mp hc; rw [← hg]
+  intro hg; apply lt_iff_not_ge.mp hc; rw [← hg]
   rw [Equiv.Perm.sum_cycleType]
   exact (Equiv.Perm.support g).card_le_univ
 
@@ -500,7 +489,7 @@ theorem Equiv.permWithCycleType_nonempty_iff {m : Multiset ℕ} :
       · -- length >= 1
         intro a h
         apply Nat.not_succ_le_self 1
-        conv_rhs => rw [← List.length_singleton a]; rw [← h]
+        conv_rhs => rw [← List.length_singleton, ← h]
         exact hp2 x hx
     · -- cycles
       intro g
@@ -526,29 +515,6 @@ theorem Equiv.Perm.conj_support_eq (k : ConjAct (Equiv.Perm α)) (g : Equiv.Perm
   rw [not_iff_not]
   simp only [Equiv.Perm.coe_mul, Function.comp_apply, ConjAct.ofConjAct_inv]
   apply Equiv.apply_eq_iff_eq_symm_apply
-
-theorem Equiv.Perm.cycleFactorsFinset_conj (g k : Equiv.Perm α) :
-    (k * g * k⁻¹).cycleFactorsFinset = Finset.map (MulAut.conj k).toEquiv.toEmbedding g.cycleFactorsFinset
-       := by
-  ext c
-  rw [Finset.mem_map_equiv]
-  rw [← Equiv.Perm.mem_cycleFactorsFinset_conj g k]
-  simp [mul_assoc]
-
-/-- A permutation `c` is a cycle of `g` iff `k • c` is a cycle of `k • g` -/
-theorem Equiv.Perm.mem_cycleFactorsFinset_conj'
-    (k : ConjAct (Equiv.Perm α)) (g c : Equiv.Perm α) :
-    k • c ∈ (k • g).cycleFactorsFinset ↔ c ∈ g.cycleFactorsFinset := by
-  simp only [ConjAct.smul_def]
-  apply Equiv.Perm.mem_cycleFactorsFinset_conj
-
-theorem Equiv.Perm.cycleFactorsFinset_conj_eq
-    (k : ConjAct (Equiv.Perm α)) (g : Equiv.Perm α) :
-    Equiv.Perm.cycleFactorsFinset (k • g) = k • Equiv.Perm.cycleFactorsFinset g := by
-  ext c
-  rw [← Equiv.Perm.mem_cycleFactorsFinset_conj' k⁻¹ (k • g) c]
-  simp only [inv_smul_smul]
-  exact Finset.inv_smul_mem_iff
 
 /-
 theorem ConjAct.mem_stabilizer_iff {G : Type*} [Group G] (k : ConjAct G) (g : G) :
@@ -635,7 +601,7 @@ theorem _root_.Equiv.Perm.sameCycle_of_mem_support
       simp only [subtypePermOfSupport, subtypePerm_zpow, subtypePerm_apply]
       exact hx
     · rw [Equiv.Perm.ofSubtype_apply_of_not_mem]
-      rw [← Equiv.Perm.not_mem_support]
+      rw [← Equiv.Perm.notMem_support]
       intro hx'; apply hx
       apply Equiv.Perm.support_zpow_le; exact hx'
       exact hx
@@ -668,7 +634,7 @@ theorem Equiv.Perm.centralizer_of_cycle_on' (g c : Equiv.Perm α) (hc : c.IsCycl
       simp only [Equiv.Perm.mul_apply, hi]
       exact hx
     · rw [Equiv.Perm.ofSubtype_apply_of_not_mem]
-      rw [← Equiv.Perm.not_mem_support]
+      rw [← Equiv.Perm.notMem_support]
       intro hx'; apply hx
       apply Equiv.Perm.support_zpow_le
       exact hx'
@@ -690,7 +656,7 @@ theorem Equiv.Perm.centralizer_of_cycle_on' (g c : Equiv.Perm α) (hc : c.IsCycl
       · -- hx : x ∉ c.support
         rw [not_mem_support.mp hx]
         apply symm
-        rw [← Equiv.Perm.not_mem_support]
+        rw [← Equiv.Perm.notMem_support]
         intro hx'; apply hx
         exact (hc' x).mpr hx'
     · -- proof of hi'
@@ -1031,40 +997,6 @@ theorem φ_eq'2 (k : MulAction.stabilizer (ConjAct (Equiv.Perm α)) g)
 
 variable {g}
 
-class _root_.Equiv.Perm.Basis (g : Equiv.Perm α) where
-  /-- A choice of elements in each cycle -/
-  (toFun : g.cycleFactorsFinset → α)
-  /-- For each cycle, the chosen element belongs to the cycle -/
-  (mem_support : ∀ c : g.cycleFactorsFinset, toFun c ∈ (c : Equiv.Perm α).support)
-
-instance (g : Equiv.Perm α) :
-  DFunLike (Equiv.Perm.Basis g) (g.cycleFactorsFinset) (fun _ => α) := {
-  coe := fun a => a.toFun
-  coe_injective' := by
-    intro a a' _
-    cases a; cases a'; congr }
-
-theorem _root_.Equiv.Perm.existsBasis (g : Equiv.Perm α) :
-    Nonempty (Equiv.Perm.Basis g) := by
-  suffices hsupp_ne :
-    ∀ c : g.cycleFactorsFinset, (c : Equiv.Perm α).support.Nonempty by
-    exact ⟨fun c ↦ (hsupp_ne c).choose, fun c ↦ (hsupp_ne c).choose_spec⟩
-  intro c
-  exact Equiv.Perm.IsCycle.nonempty_support (Equiv.Perm.mem_cycleFactorsFinset_iff.mp c.prop).1
-
--- delete?
-theorem _root_.Equiv.Perm.Basis.mem_support'
-    (a : Equiv.Perm.Basis g) (c : g.cycleFactorsFinset) :
-    a c ∈ Equiv.Perm.support g :=
-  Equiv.Perm.mem_cycleFactorsFinset_support_le c.prop (a.mem_support c)
-
-theorem _root_.Equiv.Perm.Basis.cycleOf_eq
-    (a : Equiv.Perm.Basis g) (c : g.cycleFactorsFinset) :
-    g.cycleOf (a c) = c :=
-  (Equiv.Perm.cycle_is_cycleOf (a.mem_support c) c.prop).symm
-
-
-
 /- variable (a : g.cycleFactorsFinset → α)
   (ha : ∀ c : g.cycleFactorsFinset, a c ∈ (c : Equiv.Perm α).support) -/
 
@@ -1189,7 +1121,7 @@ theorem haK5 (τ : Equiv.Perm g.cycleFactorsFinset) (x : α)
 /- -- SHOULD BE DELETED
 theorem haK6 (x : α) (hx : x ∉ g.support) (c : g.cycleFactorsFinset) :
     (c : Equiv.Perm α) x = x :=
-  Equiv.Perm.not_mem_support.mp <|
+  Equiv.Perm.notMem_support.mp <|
     Finset.not_mem_mono
       (Equiv.Perm.mem_cycleFactorsFinset_support_le c.prop) hx
  -/
@@ -1205,15 +1137,15 @@ theorem _root_.Equiv.Perm.Basis.Kf_factorsThrough (a : Equiv.Perm.Basis g)
   suffices hcd : c = d by
     rw [hcd] at He ⊢
     rw [g.zpow_eq_zpow_on_iff,
-      ← Equiv.Perm.cycle_is_cycleOf (a := a (e d)) (a.mem_support _) (e d).prop] at He
+      ← Equiv.Perm.cycle_is_cycleOf (a := a (e d)) (a.mem_support_self _) (e d).prop] at He
     rw [g.zpow_eq_zpow_on_iff,
-      ← Equiv.Perm.cycle_is_cycleOf (a := a (e' d)) (a.mem_support _) (e' d).prop, ← hee' d]
+      ← Equiv.Perm.cycle_is_cycleOf (a := a (e' d)) (a.mem_support_self _) (e' d).prop, ← hee' d]
     exact He
     · rw [← Equiv.Perm.mem_support, ← Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff,
-        ← Equiv.Perm.cycle_is_cycleOf (a := a (e' d)) (a.mem_support _) (e' d).prop]
+        ← Equiv.Perm.cycle_is_cycleOf (a := a (e' d)) (a.mem_support_self _) (e' d).prop]
       exact (e' d).prop
     · rw [← Equiv.Perm.mem_support, ← Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff,
-        ← Equiv.Perm.cycle_is_cycleOf (a := a (e d)) (a.mem_support _) (e d).prop]
+        ← Equiv.Perm.cycle_is_cycleOf (a := a (e d)) (a.mem_support_self _) (e d).prop]
       exact (e d).prop
   apply Equiv.injective e
   rw [← Subtype.coe_inj, Equiv.Perm.Basis.eq_cycleOf, Equiv.Perm.Basis.eq_cycleOf, He]
@@ -1247,7 +1179,7 @@ theorem k_apply_of_not_mem_support {τ : Equiv.Perm g.cycleFactorsFinset} (x : �
   obtain ⟨⟨c, i⟩, rfl⟩ := hyp
   apply hx
   rw [Kf_def, Equiv.Perm.zpow_apply_mem_support]
-  apply Equiv.Perm.Basis.mem_support'
+  apply Equiv.Perm.mem_cycleFactorsFinset_support_le c.prop (a.mem_support_self c)
   -- exact ha'2 ha c
 
 theorem mem_support_iff_exists_Kf (a : Equiv.Perm.Basis g) (x : α) :
@@ -1258,14 +1190,14 @@ theorem mem_support_iff_exists_Kf (a : Equiv.Perm.Basis g) (x : α) :
     rw [← Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff] at hx
     use ⟨g.cycleOf x, hx⟩
     simp only [Kf_def, Equiv.Perm.coe_one, id]
-    let ha := a.mem_support ⟨g.cycleOf x, hx⟩
+    let ha := a.mem_support_self ⟨g.cycleOf x, hx⟩
     simp only [Subtype.coe_mk, Equiv.Perm.mem_support_cycleOf_iff] at ha
     obtain ⟨i, hi⟩ := ha.1.symm
     exact ⟨i, hi.symm⟩
   · rintro ⟨c, i, rfl⟩
     simp only [Kf_def, Equiv.Perm.zpow_apply_mem_support, Equiv.Perm.coe_one, id]
     apply Equiv.Perm.mem_cycleFactorsFinset_support_le c.prop
-    apply a.mem_support
+    apply a.mem_support_self
 
 theorem k_commute_zpow {τ : Equiv.Perm g.cycleFactorsFinset}
     (hτ : ∀ c, (τ c : Equiv.Perm α).support.card = (c : Equiv.Perm α).support.card) (j : ℤ) :
@@ -1364,8 +1296,8 @@ theorem k_cycle_apply {τ : Equiv.Perm g.cycleFactorsFinset}
   · suffices ∀ (c : g.cycleFactorsFinset), (c : Equiv.Perm α) x = x by
       simp only [this, k_apply_of_not_mem_support x hx]
     intro c
-    rw [← Equiv.Perm.not_mem_support]
-    apply Finset.not_mem_mono _ hx
+    rw [← Equiv.Perm.notMem_support]
+    apply Finset.notMem_mono _ hx
     exact Equiv.Perm.mem_cycleFactorsFinset_support_le c.prop
 
 theorem hφ_eq_card_of_mem_range {τ} (hτ : τ ∈ (φ g).range) (c) :
@@ -1476,7 +1408,7 @@ theorem φ'_support_le (τ : Iφ g) :
   simp only [Equiv.Perm.mem_support]
   intro hx' hx
   apply hx'
-  rw [← Equiv.Perm.not_mem_support] at hx
+  rw [← Equiv.Perm.notMem_support] at hx
   exact OnCycleFactors.k_apply_of_not_mem_support x hx
 
 
@@ -1504,7 +1436,7 @@ theorem hφ'_is_rightInverse (τ : Iφ g) :
   exact (k_cycle_apply τ.prop ⟨c, hc⟩ x)
 
 theorem Iφ_eq_range : Iφ g = (φ g).range := by
-  obtain ⟨a⟩ := g.existsBasis
+  obtain ⟨a⟩ := Equiv.Perm.Basis.nonempty g
   ext τ
   constructor
   · intro hτ
@@ -1563,7 +1495,7 @@ theorem hφ_range_card :
         simpa only [Multiset.mem_toFinset, Multiset.mem_dedup] using hi
       · intro i hi
         simp only [Finset.mem_sdiff, Finset.mem_range, Multiset.mem_toFinset, Multiset.mem_dedup] at hi
-        rw [Multiset.count_eq_zero_of_not_mem hi.2]
+        rw [Multiset.count_eq_zero_of_notMem hi.2]
         exact Nat.factorial_zero
       · exact fun i _ ↦ rfl
       exact g.cycleType.nodup_dedup
@@ -1612,7 +1544,7 @@ theorem hφ_mem_ker_iff (z : Equiv.Perm α) :
     change z * t = t * z
     rw [← mul_inv_eq_iff_eq_mul, ← MulAut.conj_apply, ← ConjAct.ofConjAct_toConjAct z,
       ← ConjAct.smul_eq_mulAut_conj _ t, ← hk']
-    simp only [Subgroup.coeSubtype, Subgroup.coe_mk]
+    simp only [Subgroup.coe_subtype, Subgroup.coe_mk]
     simp only [← φ_eq g k hkK t ht, hk]
     rfl
   · intro H
@@ -1630,7 +1562,7 @@ theorem hφ_mem_ker_iff (z : Equiv.Perm α) :
       rw [φ_eq']
       rw [H c hc]
       simp only [mul_inv_cancel_right, Equiv.Perm.coe_one, id, Subtype.coe_mk]
-    · simp only [Subgroup.coeSubtype, Subgroup.coe_mk]
+    · simp only [Subgroup.coe_subtype, Subgroup.coe_mk]
 /-
 /-- A general function used to describe the kernel of `OnCycleFactors.φ g` -/
 def ψAux (s : Finset (Equiv.Perm α)) (hs : s ⊆ g.cycleFactorsFinset) :
@@ -1659,8 +1591,8 @@ lemma _root_.Finset.noncommProd_eq_one
     s.noncommProd f comm = 1 := by
   induction s using Finset.induction_on with
   | empty => simp only [Finset.noncommProd_empty]
-  | insert ha hs =>
-      rw [Finset.noncommProd_insert_of_not_mem _ _ _ _ ha]
+  | insert _ _ ha hs =>
+      rw [Finset.noncommProd_insert_of_notMem _ _ _ _ ha]
       rw [hf _ (Finset.mem_insert_self _ _), one_mul]
       apply hs
       intro a ha
@@ -1687,7 +1619,7 @@ lemma θAux_apply_of_mem_fixedPoints {k} {v} {x}
     (hx : x ∈ Function.fixedPoints g) :
     θAux g k v x = Equiv.Perm.ofSubtype k x := by
   rw [θAux, dif_neg]
-  rw [Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff, Equiv.Perm.not_mem_support]
+  rw [Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff, Equiv.Perm.notMem_support]
   exact hx
 
 lemma θAux_apply_of_mem_fixedPoints_mem {k} {v} {x}
@@ -1719,7 +1651,7 @@ lemma θAux_cycleOf_apply_eq {k} {v} {x} :
     dsimp only at hm
     rw [← hm]
     simp only [Equiv.Perm.cycleOf_zpow_apply_self, Equiv.Perm.cycleOf_self_apply_zpow]
-  · rw [g.cycleOf_mem_cycleFactorsFinset_iff, Equiv.Perm.not_mem_support] at hx
+  · rw [g.cycleOf_mem_cycleFactorsFinset_iff, Equiv.Perm.notMem_support] at hx
     rw [g.cycleOf_eq_one_iff.mpr hx, g.cycleOf_eq_one_iff,
       ← Function.mem_fixedPoints_iff]
     apply θAux_apply_of_mem_fixedPoints_mem
@@ -1836,11 +1768,11 @@ lemma range_ψAux2_le_fixingSubgroup_fixedPoints (g : Equiv.Perm α) :
   rw [ψAux2, Subgroup.noncommPiCoprod, MonoidHom.noncommPiCoprod_range,
     iSup_le_iff]
   rintro ⟨c, hc⟩
-  simp only [Subgroup.coeSubtype, Subgroup.subtype_range, Subgroup.zpowers_le]
+  simp only [Subgroup.coe_subtype, Subgroup.subtype_range, Subgroup.zpowers_le]
   simp only [mem_fixingSubgroup_iff]
   intro x
   simp only [Function.mem_fixedPoints, Function.IsFixedPt, Equiv.Perm.smul_def]
-  simp only [← Equiv.Perm.not_mem_support, not_imp_not]
+  simp only [← Equiv.Perm.notMem_support, not_imp_not]
   intro hx
   exact Equiv.Perm.mem_cycleFactorsFinset_support_le hc hx
 
@@ -1881,7 +1813,7 @@ def ψAux1comm2 (g : Equiv.Perm α)
     suffices : ψAux2 g n ∈ fixingSubgroup (Equiv.Perm α) (Function.fixedPoints g)
     · simp only [mem_fixingSubgroup_iff, Equiv.Perm.smul_def] at this
       apply this
-      simp only [Function.mem_fixedPoints, Function.IsFixedPt, ← Equiv.Perm.not_mem_support]
+      simp only [Function.mem_fixedPoints, Function.IsFixedPt, ← Equiv.Perm.notMem_support]
       exact ha
     · apply range_ψAux2_le_fixingSubgroup_fixedPoints g
       rw [MonoidHom.mem_range]
@@ -1924,8 +1856,8 @@ theorem hψ_1 (uv) (x : α) (hx : x ∈ MulAction.fixedBy _ α g) :
   intro c hc
   obtain ⟨m, hm⟩ := (uv.snd c hc).prop
   simp only [dif_pos hc, MulAction.mem_stabilizer_iff, Equiv.Perm.smul_def,
-    ← Equiv.Perm.not_mem_support, ← hm]
-  simp only [MulAction.mem_fixedBy, Equiv.Perm.smul_def, ← Equiv.Perm.not_mem_support] at hx
+    ← Equiv.Perm.notMem_support, ← hm]
+  simp only [MulAction.mem_fixedBy, Equiv.Perm.smul_def, ← Equiv.Perm.notMem_support] at hx
   intro hx'
   apply hx
   apply Equiv.Perm.mem_cycleFactorsFinset_support_le hc
@@ -1945,8 +1877,8 @@ theorem hθ_single (c : g.cycleFactorsFinset) :
   by_cases hx : x ∈ Function.fixedPoints g
   · simp only [hθ_1 _ x hx, Equiv.Perm.coe_one, id_eq]
     apply symm
-    rw [← Equiv.Perm.not_mem_support]
-    simp only [Function.mem_fixedPoints, Function.IsFixedPt, ← Equiv.Perm.not_mem_support] at hx
+    rw [← Equiv.Perm.notMem_support]
+    simp only [Function.mem_fixedPoints, Function.IsFixedPt, ← Equiv.Perm.notMem_support] at hx
     intro hx'
     apply hx
     apply Equiv.Perm.mem_cycleFactorsFinset_support_le c.prop hx'
@@ -1958,7 +1890,7 @@ theorem hθ_single (c : g.cycleFactorsFinset) :
     · rw [Pi.mulSingle_eq_of_ne' hc]
       simp only [OneMemClass.coe_one, Equiv.Perm.coe_one, id_eq]
       apply symm
-      rw [← Equiv.Perm.not_mem_support]
+      rw [← Equiv.Perm.notMem_support]
       intro hxc
       apply hc
       rw [← Subtype.coe_inj]
@@ -2075,7 +2007,7 @@ theorem hψ_2 (uv) (x : α) (c : Equiv.Perm α) (hc : c ∈ g.cycleFactorsFinset
         change c ^ n • x = x
         rw [← MulAction.mem_stabilizer_iff]
         apply Subgroup.zpow_mem _ this
-      · rw [← Equiv.Perm.not_mem_support]; intro hx'
+      · rw [← Equiv.Perm.notMem_support]; intro hx'
         apply hx; exact Equiv.Perm.cycle_is_cycleOf hx' hc
  -/
 
@@ -2096,12 +2028,12 @@ theorem hθ_injective (g : Equiv.Perm α) : Function.Injective (θ g) := by
     exact hx
   · ext c x
     by_cases hx : g.cycleOf x = 1
-    · simp only [Equiv.Perm.cycleOf_eq_one_iff, ← Equiv.Perm.not_mem_support] at hx
+    · simp only [Equiv.Perm.cycleOf_eq_one_iff, ← Equiv.Perm.notMem_support] at hx
       simp only [Pi.one_apply, OneMemClass.coe_one, Equiv.Perm.coe_one, id_eq]
       obtain ⟨m, hm⟩ := (v c).prop
       rw [← hm]
       dsimp
-      rw [← Equiv.Perm.not_mem_support]
+      rw [← Equiv.Perm.notMem_support]
       intro hx'
       suffices ¬ x ∈ Equiv.Perm.support c by
         apply this
@@ -2116,7 +2048,7 @@ theorem hθ_injective (g : Equiv.Perm α) : Function.Injective (θ g) := by
     · obtain ⟨m, hm⟩ := (v c).prop
       rw [← hm]
       dsimp
-      rw [← Equiv.Perm.not_mem_support]
+      rw [← Equiv.Perm.notMem_support]
       intro hx'
       suffices ¬ x ∈ Equiv.Perm.support c by
         apply this
@@ -2136,7 +2068,7 @@ theorem hθ_injective (g : Equiv.Perm α) : Function.Injective (θ g) := by
         z x ∈ MulAction.fixedBy (Equiv.Perm α) α g :=  by
       intro x
       simp only [MulAction.mem_fixedBy, Equiv.Perm.smul_def]
-      simp only [← Equiv.Perm.not_mem_support]
+      simp only [← Equiv.Perm.notMem_support]
       rw [not_iff_not]
       constructor
       · intro hx
@@ -2165,7 +2097,7 @@ theorem hθ_injective (g : Equiv.Perm α) : Function.Injective (θ g) := by
       simp only [Subtype.coe_mk, Equiv.Perm.subtypePerm_apply]
       rw [Equiv.Perm.mem_support, Equiv.Perm.cycleOf_apply_self, ← Equiv.Perm.mem_support]; exact hx
       rw [Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff]; exact hx
-    · rw [Equiv.Perm.not_mem_support, ← Equiv.Perm.smul_def, ← MulAction.mem_fixedBy] at hx
+    · rw [Equiv.Perm.notMem_support, ← Equiv.Perm.smul_def, ← MulAction.mem_fixedBy] at hx
       rw [hψ_1 ⟨u, v⟩ x hx]
       simp only [Subtype.coe_mk, Equiv.Perm.subtypePerm_apply]
   · rintro ⟨⟨u, v⟩, h⟩
@@ -2183,7 +2115,7 @@ theorem hθ_injective (g : Equiv.Perm α) : Function.Injective (θ g) := by
         exact Equiv.Perm.cycle_is_cycleOf hx hc
         exact hx
       · rw [Equiv.Perm.ofSubtype_apply_of_not_mem]
-        apply symm; rw [← Equiv.Perm.not_mem_support]
+        apply symm; rw [← Equiv.Perm.notMem_support]
         obtain ⟨m, hm⟩ := (v c hc).prop
         rw [← hm]
         intro hx'; apply hx
@@ -2211,7 +2143,7 @@ theorem hθ_injective (g : Equiv.Perm α) : Function.Injective (θ g) := by
         · exfalso
           -- let hzx' := Equiv.Perm.mem_cycleFactorsFinset_support_le hc hzx
           apply Equiv.Perm.mem_support.mp (Equiv.Perm.mem_cycleFactorsFinset_support_le hc hzx)
-          simp only [Equiv.Perm.not_mem_support, ← Equiv.Perm.smul_def,
+          simp only [Equiv.Perm.notMem_support, ← Equiv.Perm.smul_def,
             ← MulAction.mem_fixedBy] at hx
           simp only [← Equiv.Perm.smul_def, ← MulAction.mem_fixedBy]
           rw [← h, Equiv.Perm.smul_def, hψ_1 ⟨u, v⟩ x hx]
@@ -2235,26 +2167,26 @@ theorem hφ_ker_eq_θ_range (z : Equiv.Perm α) :
   · rw [hφ_mem_ker_iff, Equiv.Perm.IsCycle.forall_commute_iff, Set.mem_range]
     intro Hz
     have hu : ∀ x : α,
-      x ∈ Function.fixedPoints g ↔
-        z x ∈ Function.fixedPoints g :=  by
+      z x ∈ Function.fixedPoints g ↔
+        x ∈ Function.fixedPoints g :=  by
       intro x
       simp only [Function.fixedPoints, Equiv.Perm.smul_def, Function.IsFixedPt]
-      simp only [← Equiv.Perm.not_mem_support]
+      simp only [← Equiv.Perm.notMem_support]
       simp only [Set.mem_setOf_eq, not_iff_not]
       constructor
+      · intro hzx
+        let hzx' := Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff.mpr hzx
+        apply Equiv.Perm.mem_cycleFactorsFinset_support_le hzx'
+        obtain ⟨Hz'⟩ := Hz (g.cycleOf (z x)) hzx'
+        rw [← Hz' x, Equiv.Perm.mem_support_cycleOf_iff]
+        exact ⟨Equiv.Perm.SameCycle.refl _ _, hzx⟩
       · intro hx
         let hx' := Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff.mpr hx
         apply Equiv.Perm.mem_cycleFactorsFinset_support_le hx'
         obtain ⟨Hz'⟩ := Hz (g.cycleOf x)
           (Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff.mpr hx)
-        rw [← Hz' x, Equiv.Perm.mem_support_cycleOf_iff]
-        exact ⟨Equiv.Perm.SameCycle.refl _ _, hx⟩
-      · intro hzx
-        let hzx' := Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff.mpr hzx
-        apply Equiv.Perm.mem_cycleFactorsFinset_support_le hzx'
-        obtain ⟨Hz'⟩ := Hz (g.cycleOf (z x)) hzx'
         rw [Hz' x, Equiv.Perm.mem_support_cycleOf_iff]
-        exact ⟨Equiv.Perm.SameCycle.refl _ _, hzx⟩
+        exact ⟨Equiv.Perm.SameCycle.refl _ _, hx⟩
     let u := Equiv.Perm.subtypePerm z hu
     let v : (c : g.cycleFactorsFinset) → (Subgroup.zpowers (c : Equiv.Perm α)) :=
       fun c => ⟨Equiv.Perm.ofSubtype
@@ -2280,7 +2212,7 @@ theorem hφ_ker_eq_θ_range (z : Equiv.Perm α) :
 
     rw [Equiv.Perm.IsCycle.forall_commute_iff]
     intro c hc
-    suffices hc' : ∀ (x : α), x ∈ c.support ↔ z x ∈ c.support by
+    suffices hc' : ∀ (x : α), z x ∈ c.support ↔ x ∈ c.support by
       use hc'
       suffices Equiv.Perm.ofSubtype (Equiv.Perm.subtypePerm z hc') = v ⟨c, hc⟩ by
         rw [this]
@@ -2297,7 +2229,7 @@ theorem hφ_ker_eq_θ_range (z : Equiv.Perm α) :
         dsimp only at hm
         rw [← hm]
         apply symm
-        rw [← Equiv.Perm.not_mem_support]
+        rw [← Equiv.Perm.notMem_support]
         intro hx'
         apply hx
         exact (Equiv.Perm.support_zpow_le c m) hx'
@@ -2321,7 +2253,7 @@ theorem hφ_ker_eq_θ_range (z : Equiv.Perm α) :
       exact (u _).prop
       · simp [Function.mem_fixedPoints, Function.IsFixedPt]
         intro x
-        simp only [← Equiv.Perm.not_mem_support, not_imp_not]
+        simp only [← Equiv.Perm.notMem_support, not_imp_not]
         exact fun hx ↦ Equiv.Perm.mem_cycleFactorsFinset_support_le hc hx
     · suffices hx' : _
       suffices hx'' : _
@@ -2347,7 +2279,7 @@ theorem hφ_ker_eq_θ_range (z : Equiv.Perm α) :
         exact Equiv.Perm.cycle_is_cycleOf hx hc
         exact hx
       · rw [Equiv.Perm.ofSubtype_apply_of_not_mem]
-        apply symm; rw [← Equiv.Perm.not_mem_support]
+        apply symm; rw [← Equiv.Perm.notMem_support]
         obtain ⟨m, hm⟩ := (v c hc).prop
         rw [← hm]
         intro hx'; apply hx
@@ -2375,7 +2307,7 @@ theorem hφ_ker_eq_θ_range (z : Equiv.Perm α) :
         · exfalso
           -- let hzx' := Equiv.Perm.mem_cycleFactorsFinset_support_le hc hzx
           apply Equiv.Perm.mem_support.mp (Equiv.Perm.mem_cycleFactorsFinset_support_le hc hzx)
-          simp only [Equiv.Perm.not_mem_support, ← Equiv.Perm.smul_def,
+          simp only [Equiv.Perm.notMem_support, ← Equiv.Perm.smul_def,
             ← MulAction.mem_fixedBy] at hx
           simp only [← Equiv.Perm.smul_def, ← MulAction.mem_fixedBy]
           rw [← h, Equiv.Perm.smul_def, hψ_1 ⟨u, v⟩ x hx]
@@ -2400,7 +2332,7 @@ theorem hψ_range_card' (g : Equiv.Perm α) :
       have hK : Function.Injective (MulAction.stabilizer (ConjAct (Equiv.Perm α)) g).subtype := by
         apply Subgroup.subtype_injective
       rw [← Subgroup.mem_map_iff_mem hK]
-      simp only [Subgroup.coeSubtype, Subgroup.coe_mk]
+      simp only [Subgroup.coe_subtype, Subgroup.coe_mk]
       exact hz
     obtain ⟨u, ⟨_, hu'⟩⟩ := hz
     rw [← hu']
@@ -2415,9 +2347,9 @@ theorem hψ_range_card' (g : Equiv.Perm α) :
     rintro ⟨w, hw⟩
     use! ConjAct.ofConjAct ((MulAction.stabilizer (ConjAct (Equiv.Perm α)) g).subtype w)
     rw [← hφ_ker_eq_θ_range]
-    simp only [Subgroup.coeSubtype, ConjAct.toConjAct_ofConjAct, Subgroup.mem_map,
+    simp only [Subgroup.coe_subtype, ConjAct.toConjAct_ofConjAct, Subgroup.mem_map,
       SetLike.coe_eq_coe, exists_prop, exists_eq_right, hw]
-    simp only [u, Subgroup.coeSubtype, ConjAct.toConjAct_ofConjAct, Subtype.mk_eq_mk, SetLike.eta]
+    simp only [u, Subgroup.coe_subtype, ConjAct.toConjAct_ofConjAct, Subtype.mk_eq_mk, SetLike.eta]
 
 theorem Equiv.Perm.card_fixedBy (g : Equiv.Perm α) :
     Fintype.card (MulAction.fixedBy α g) =
@@ -2506,8 +2438,8 @@ theorem Equiv.Perm.conj_class_card_mul_eq (g : Equiv.Perm α) :
   rw [MulAction.card_orbit_mul_card_stabilizer_eq_card_group (ConjAct (Equiv.Perm α)) g]
   rw [ConjAct.card, Fintype.card_perm]
 
-theorem Multiset.prod_pos {R : Type _} [StrictOrderedCommSemiring R] [Nontrivial R] (m : Multiset R)
-    (h : ∀ a ∈ m, (0 : R) < a) : 0 < m.prod :=
+theorem Multiset.prod_pos {R : Type _} [CommSemiring R] [PartialOrder R] [IsStrictOrderedRing R]
+    [Nontrivial R] (m : Multiset R) (h : ∀ a ∈ m, (0 : R) < a) : 0 < m.prod :=
   by
   induction' m using Multiset.induction with a m ih
   · simp
@@ -2624,17 +2556,17 @@ theorem AlternatingGroup.of_cycleType_eq (m : Multiset ℕ) :
       obtain ⟨⟨k, hk⟩, hk', rfl⟩ := hg
       apply And.intro (Finset.mem_univ _)
       simp only [Finset.mem_filter, Finset.mem_univ, Subgroup.coe_mk, true_and] at hk'
-      simp only [Subgroup.coeSubtype, Function.Embedding.coeFn_mk, Subgroup.coe_mk]
+      simp only [Subgroup.coe_subtype, Function.Embedding.coeFn_mk, Subgroup.coe_mk]
       exact hk'
     · rintro ⟨_, hg⟩
-      simp only [Subgroup.coeSubtype, Finset.mem_map, Finset.mem_filter, Finset.mem_univ,
+      simp only [Subgroup.coe_subtype, Finset.mem_map, Finset.mem_filter, Finset.mem_univ,
         true_and, Function.Embedding.coeFn_mk, exists_prop]
       use! g
       rw [Equiv.Perm.mem_alternatingGroup, Equiv.Perm.sign_of_cycleType, hg, Even.neg_one_pow hm]
       -- exact ⟨hg, rfl⟩
-  · rw [Finset.eq_empty_iff_forall_not_mem]
+  · rw [Finset.eq_empty_iff_forall_notMem]
     intro g hg
-    simp only [Subgroup.coeSubtype, Finset.mem_map, Finset.mem_filter, Finset.mem_univ,
+    simp only [Subgroup.coe_subtype, Finset.mem_map, Finset.mem_filter, Finset.mem_univ,
       true_and, Function.Embedding.coeFn_mk, exists_prop] at hg
     obtain ⟨⟨k, hk⟩, hkm, rfl⟩ := hg
     rw [Nat.not_even_iff_odd] at hm
@@ -2719,7 +2651,7 @@ lemma θ_apply_fst
     rw [Equiv.Perm.ofSubtype_apply_of_not_mem]
     simp only [MulAction.mem_fixedBy, Equiv.Perm.smul_def, ← Equiv.Perm.mem_support, ← Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff]
     exact hx
-  · rw [Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff, Equiv.Perm.not_mem_support] at hx
+  · rw [Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff, Equiv.Perm.notMem_support] at hx
     rw [hθ_1 _ x hx, Equiv.Perm.ofSubtype_apply_of_mem]
     rfl
 
@@ -2741,7 +2673,7 @@ lemma θ_apply_single
       apply symm
       obtain ⟨m, hm⟩ := vc.prop
       dsimp at hm
-      rw [← hm, ← Equiv.Perm.not_mem_support]
+      rw [← hm, ← Equiv.Perm.notMem_support]
       intro hx'
       apply hc
       apply symm
@@ -2751,14 +2683,14 @@ lemma θ_apply_single
       intro hc'
       apply hc
       rw [← hc']
-  · rw [Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff, Equiv.Perm.not_mem_support] at hx
+  · rw [Equiv.Perm.cycleOf_mem_cycleFactorsFinset_iff, Equiv.Perm.notMem_support] at hx
     rw [hθ_1 _ x hx]
     dsimp only [Equiv.Perm.coe_one, id_eq]
     obtain ⟨m, hm⟩ := vc.prop
     dsimp only at hm
     rw [← hm]
     apply symm
-    rw [← Equiv.Perm.not_mem_support] at hx ⊢
+    rw [← Equiv.Perm.notMem_support] at hx ⊢
     intro hx'
     apply hx
     apply Equiv.Perm.mem_cycleFactorsFinset_support_le c.prop
@@ -2848,7 +2780,7 @@ theorem count_le_one_of_mem_kerφ
   push_neg at hm
   obtain ⟨c, hc, d, hd, hm, hm'⟩ := hm
   let τ : Equiv.Perm g.cycleFactorsFinset := Equiv.swap ⟨c, hc⟩ ⟨d, hd⟩
-  obtain ⟨a⟩ := g.existsBasis
+  obtain ⟨a⟩ := Equiv.Perm.Basis.nonempty g
   suffices hτ : τ ∈ OnCycleFactors.Iφ g by
     let k : Equiv.Perm α := ConjAct.ofConjAct (φ' a ⟨τ, hτ⟩ : ConjAct (Equiv.Perm α))
     have hk2 : ∀ c : g.cycleFactorsFinset, ConjAct.toConjAct k • (c : Equiv.Perm α) = τ c := by
@@ -2862,7 +2794,7 @@ theorem count_le_one_of_mem_kerφ
       intro x
       simp only [Equiv.Perm.mem_support]
       intro hx' hx; apply hx'
-      rw [← Equiv.Perm.not_mem_support] at hx
+      rw [← Equiv.Perm.notMem_support] at hx
       exact OnCycleFactors.k_apply_of_not_mem_support x hx
     suffices hsign_k : Equiv.Perm.sign k = -1 by
       rw [h _, ← Units.eq_iff] at hsign_k
@@ -2931,7 +2863,7 @@ theorem count_le_one_of_mem_kerφ
             obtain ⟨cx, hcx⟩ := Equiv.Perm.sameCycle_of_mem_support (hksup hx)
             have hxcx : x ∈ (cx : Equiv.Perm α).support := by
               rw [Equiv.Perm.SameCycle.eq_cycleOf cx
-                (hcx (a cx) (a.mem_support cx)) (a.mem_support cx),
+                (hcx (a cx) (a.mem_support_self cx)) (a.mem_support_self cx),
                 Equiv.Perm.mem_support_cycleOf_iff]
               constructor; rfl; exact hksup hx
             suffices c = cx ∨ d = cx by
@@ -2939,7 +2871,7 @@ theorem count_le_one_of_mem_kerφ
               cases' this with hccx hdcx
               · apply Or.intro_left; rw [hccx]; exact hxcx
               · apply Or.intro_right; rw [hdcx]; exact hxcx
-            · obtain ⟨n, _, hnx⟩ := (hcx (a cx) (a.mem_support cx)).exists_pow_eq'
+            · obtain ⟨n, _, hnx⟩ := (hcx (a cx) (a.mem_support_self cx)).exists_pow_eq'
               rw [Equiv.Perm.mem_support, ← hnx] at hx
               specialize hk_apply cx 1
               simp only [pow_one] at hk_apply
@@ -2960,9 +2892,9 @@ theorem count_le_one_of_mem_kerφ
           suffices hx' : Equiv.Perm.cycleOf g x = c ∨ Equiv.Perm.cycleOf g x = d by
             obtain ⟨cx, hcx⟩ := Equiv.Perm.sameCycle_of_mem_support (x := x) ?_
             have hcx' := Equiv.Perm.SameCycle.eq_cycleOf cx
-              (hcx (a cx) (a.mem_support cx)) (a.mem_support cx)
+              (hcx (a cx) (a.mem_support_self cx)) (a.mem_support_self cx)
             obtain ⟨n, _, hnx⟩ := Equiv.Perm.SameCycle.exists_pow_eq'
-              (hcx (a cx) (a.mem_support cx))
+              (hcx (a cx) (a.mem_support_self cx))
             specialize hk_apply cx 1
             simp only [pow_one] at hk_apply
             rw [← hnx, Equiv.Perm.mem_support, hk_apply]
@@ -2972,12 +2904,12 @@ theorem count_le_one_of_mem_kerφ
               rw [Equiv.Perm.disjoint_iff_support_disjoint]
               rw [Finset.not_disjoint_iff]
               use a cx
-              apply And.intro (a.mem_support cx)
-              rw [← haτcx_eq_acx]; exact a.mem_support (τ cx)
+              apply And.intro (a.mem_support_self cx)
+              rw [← haτcx_eq_acx]; exact a.mem_support_self (τ cx)
             have this' := (Set.Pairwise.eq
               g.cycleFactorsFinset_pairwise_disjoint cx.prop (τ cx).prop this).symm
             rw [Subtype.coe_inj] at this'
-            rw [← Equiv.Perm.not_mem_support] at this'
+            rw [← Equiv.Perm.notMem_support] at this'
             rw [Equiv.Perm.support_swap _] at this'
             simp only [Finset.mem_insert, Finset.mem_singleton] at this'
             apply this'
@@ -3020,13 +2952,13 @@ theorem count_le_one_of_mem_kerφ
       by_cases hx : x ∈ g.support
       · -- obtain ⟨cx, hcx, hcx'⟩ := hsame_cycle x hx,
         obtain ⟨cx, hcx⟩ := Equiv.Perm.sameCycle_of_mem_support hx
-        obtain ⟨n, _, rfl⟩ := (hcx (a cx) (a.mem_support cx)).exists_pow_eq'
+        obtain ⟨n, _, rfl⟩ := (hcx (a cx) (a.mem_support_self cx)).exists_pow_eq'
         convert hk_apply cx 2 n
         suffices hτ2 : τ ^ 2 = 1 by
           rw [hτ2, Equiv.Perm.coe_one, id]
         rw [pow_two]; rw [Equiv.swap_mul_self]
       · -- lorsque x ∉ g.support
-        rw [← Equiv.Perm.not_mem_support]
+        rw [← Equiv.Perm.notMem_support]
         intro hx'; apply hx
         apply hksup
         apply Equiv.Perm.support_pow_le k 2
@@ -3084,7 +3016,7 @@ theorem kerφ_le_alternating_iff :
     -- x ∈ set.range (on_cycle_factors.ψ g)
     suffices (OnCycleFactors.φ g).ker = ⊤ by
       rw [← OnCycleFactors.hφ_ker_eq_θ_range, this]
-      simp only [Subgroup.coeSubtype, Subgroup.mem_map, Subgroup.mem_top, true_and]
+      simp only [Subgroup.coe_subtype, Subgroup.mem_map, Subgroup.mem_top, true_and]
       exact ⟨⟨x, hx⟩, rfl⟩
     -- (OnCycleFactors.φ g).ker = ⊤
     rw [eq_top_iff]

@@ -7,7 +7,6 @@ Authors: Antoine Chambert-Loir
 -/
 import Mathlib.GroupTheory.GroupAction.SubMulAction
 import Mathlib.GroupTheory.SpecificGroups.Alternating
-import Jordan.Mathlib.Alternating
 import Jordan.IndexNormal
 import Jordan.Primitive
 import Jordan.MultipleTransitivity
@@ -44,31 +43,10 @@ theorem MulAction.stabilizer_subgroupOf_eq {a : α} :
 example (K K' : Subgroup G) : K < K' ↔ K ≤ K' ∧ K ≠ K' :=
   lt_iff_le_and_ne
 
-theorem Subgroup.map_iff_mono_of_injective {f : G →* H} {K K' : Subgroup G}
-    (hf : Function.Injective f) : K ≤ K' ↔ Subgroup.map f K ≤ Subgroup.map f K' :=
-  by
-  constructor
-  exact Subgroup.map_mono
-  · intro h
-    intro x hx
-    suffices f x ∈ Subgroup.map f K' by
-      simp only [Subgroup.mem_map] at this
-      obtain ⟨y, hy, hx⟩ := this
-      rw [← hf hx]; exact hy
-    apply h
-    rw [Subgroup.mem_map]
-    exact ⟨x, hx, rfl⟩
-
-theorem Subgroup.map_strict_mono_of_injective {f : G →* H} {K K' : Subgroup G}
-    (hf : Function.Injective f) :
-    K < K' ↔ Subgroup.map f K < Subgroup.map f K' := by
-  simp only [lt_iff_le_not_le]
-  simp_rw [← Subgroup.map_iff_mono_of_injective hf]
-
 theorem Subgroup.map_injective_of_injective {f : G →* H} {K K' : Subgroup G}
     (hf : Function.Injective f) :
     Subgroup.map f K = Subgroup.map f K' ↔ K = K' := by
-  simp only [le_antisymm_iff, ← Subgroup.map_iff_mono_of_injective hf]
+  simp only [le_antisymm_iff, Subgroup.map_le_map_iff_of_injective hf]
 
 end Junk
 
@@ -228,7 +206,7 @@ theorem moves_in (hα : 4 ≤ Fintype.card α) (t : Set α) :
   -- exact h.right
       rw [Set.diff_nonempty]
       intro ht
-      rw [gt_iff_lt, ← not_le] at ht'
+      rw [← not_le] at ht'
       apply ht'
       convert Set.ncard_le_ncard ht
       rw [(Set.ncard_pair hab).symm]
@@ -275,7 +253,7 @@ theorem has_three_cycle_of_stabilizer [DecidableEq α] (s : Set α) (hα : 4 < F
       use g
       rw [stabilizer_compl] at hg'
       exact ⟨hg, hg'⟩
-    rw [lt_iff_not_le] at hα ⊢
+    rw [lt_iff_not_ge] at hα ⊢
     intro hs'; apply hα
     rw [← Nat.card_eq_fintype_card, ← Set.ncard_add_ncard_compl s]
     exact Nat.add_le_add hs hs'
@@ -425,7 +403,7 @@ end
       rw [stabilizer_compl] at hg ; exact hg
       exact H
     · intro h
-      apply (lt_iff_le_not_le.mp hG).right
+      apply (lt_iff_le_not_ge.mp hG).right
       --  G ⊓ alternating_group α ≤ stabilizer (equiv.perm α) s ⊓ alternating_group α,
       rw [le_inf_iff]
       constructor
@@ -456,9 +434,9 @@ end
     rw [← smul_set_ncard_eq k B]
     apply Set.ncard_le_ncard (ht := Set.toFinite s)
     rw [← Set.disjoint_compl_right_iff_subset, ← hBsc]
-    apply or_iff_not_imp_left.mp (IsBlock.def_one.mp hB k)
+    apply or_iff_not_imp_left.mp (hB.smul_eq_or_disjoint k)
     intro h
-    apply Set.not_mem_empty a
+    apply Set.notMem_empty a
     rw [← Set.inter_compl_self s]
     constructor
     · exact ha
@@ -478,13 +456,13 @@ end
       apply Set.Subset.antisymm hBsc hB'
     -- is_trivial_block (coe ⁻¹' B : set (sᶜ : set α)),
     suffices IsPreprimitive (stabilizer G (sᶜ : Set α)) (sᶜ : Set α) by
-      refine IsPreprimitive.has_trivial_blocks this ?_
+      refine IsPreprimitive.isTrivialBlock_of_isBlock (G := stabilizer G (sᶜ : Set α)) ?_
       -- is_block (coe ⁻¹' B : set (sᶜ : set α))
       let φ' : stabilizer G (sᶜ : Set α) → G := Subtype.val
       let f' : (sᶜ : Set α) →ₑ[φ'] α := {
         toFun := Subtype.val
         map_smul' := fun m x => by simp only [φ', SMul.smul_stabilizer_def] }
-      apply MulAction.IsBlock_preimage f' hB
+      apply hB.preimage f'
     apply stabilizer.isPreprimitive'
     · rw [compl_compl]; exact h0
     · rw [stabilizer_compl]
@@ -504,7 +482,7 @@ end
           apply Set.Subset.antisymm hBs
           intro x hx
           suffices x = Subtype.val (⟨x, hx⟩ : s) by
-            rw [this, ← Set.mem_preimage, hB', Set.top_eq_univ]
+            rw [this, ← Set.mem_preimage, hB']
             apply Set.mem_univ
           rfl
         have : ∃ g' ∈ G, g' • s ≠ s := by
@@ -516,7 +494,7 @@ end
           rw [Subgroup.mem_inf] at hg' ⊢
           exact ⟨h g' hg'.left, hg'.right⟩
         obtain ⟨g', hg', hg's⟩ := this
-        cases' IsBlock.def_one.mp hB ⟨g', hg'⟩ with h h
+        cases' hB.smul_eq_or_disjoint ⟨g', hg'⟩ with h h
         · -- case g' • B = B : absurd, since B = s and choice of g'
           exfalso
           apply hg's; rw [← hBs']; exact h
@@ -524,28 +502,28 @@ end
           suffices (g' • B).Subsingleton by
             apply Set.subsingleton_of_image _ B this
             apply Function.Bijective.injective (MulAction.bijective _)
-          apply hB_not_le_sc ((⟨g', hg'⟩ : G) • B) (IsBlock_of_block _ hB)
+          apply hB_not_le_sc ((⟨g', hg'⟩ : G) • B) (hB.translate _)
           rw [← hBs']
           exact Disjoint.subset_compl_right h
     -- is_trivial_block (coe ⁻¹' B : set s),
     suffices IsPreprimitive (stabilizer G s) (s : Set α) by
-      refine IsPreprimitive.has_trivial_blocks this ?_
+      refine IsPreprimitive.isTrivialBlock_of_isBlock (G := stabilizer G s) ?_
       -- is_block (coe ⁻¹' B : set s)
       let φ' : stabilizer G s → G := Subtype.val
       let f' : s →ₑ[φ'] α := {
         toFun := Subtype.val
         map_smul' := fun ⟨m, _⟩ x => by simp [φ'] }
-      apply MulAction.IsBlock_preimage f' hB
+      apply hB.preimage f'
     apply stabilizer.isPreprimitive' s h1
     convert le_trans (le_of_lt hG) inf_le_left
   intro B hB
   unfold IsTrivialBlock
   rw [or_iff_not_imp_left]
   intro hB'
-  obtain ⟨a, ha, ha'⟩ := Set.not_subset_iff_exists_mem_not_mem.mp
+  obtain ⟨a, ha, ha'⟩ := Set.not_subset_iff_exists_mem_notMem.mp
     fun h => hB' ((hB_not_le_sc B hB) h)
-  rw [Set.not_mem_compl_iff] at ha'
-  obtain ⟨b, hb, hb'⟩ := Set.not_subset_iff_exists_mem_not_mem.mp
+  rw [Set.notMem_compl_iff] at ha'
+  obtain ⟨b, hb, hb'⟩ := Set.not_subset_iff_exists_mem_notMem.mp
     fun h => hB' ((hB_not_le_s B hB) h)
   rw [← Set.mem_compl_iff] at hb'
   have hsc_le_B : sᶜ ⊆ B := by
@@ -556,7 +534,7 @@ end
         rw [← hkbx, ← this, Set.smul_mem_smul_set_iff]
         exact hb
       -- k • B = B,
-      apply or_iff_not_imp_right.mp (IsBlock.def_one.mp hB ⟨k, _⟩)
+      apply or_iff_not_imp_right.mp (hB.smul_eq_or_disjoint ⟨k, _⟩)
       rw [Set.not_disjoint_iff_nonempty_inter]
       change (k • B ∩ B).Nonempty
       use a
@@ -583,7 +561,7 @@ end
       rw [← Subtype.coe_inj, SubMulAction.val_smul] at hk
       exact hk
   -- Conclusion of the proof : B = ⊤
-  rw [eq_top_iff]
+  rw [← Set.univ_subset_iff]
   intro x _
   obtain ⟨b, hb⟩ := h1.nonempty
   obtain ⟨⟨g, hg⟩, hgbx : g • b = x⟩ := exists_smul_eq G b x
@@ -591,7 +569,7 @@ end
     rw [← hgbx, ← this, Set.smul_mem_smul_set_iff]
     exact hsc_le_B hb
   -- g • B = B,
-  apply or_iff_not_imp_right.mp (IsBlock.def_one.mp hB ⟨g, hg⟩)
+  apply or_iff_not_imp_right.mp (hB.smul_eq_or_disjoint ⟨g, hg⟩)
   rw [Set.not_disjoint_iff_nonempty_inter]
   change (g • B ∩ B).Nonempty
   apply Set.ncard_pigeonhole
@@ -632,7 +610,7 @@ theorem isMaximalStab'
       suffices alternatingGroup α ≤ G'.map (alternatingGroup α).subtype by
         rw [eq_top_iff]; intro g _
         obtain ⟨g', hg', hgg'⟩ := this g.prop
-        simp only [Subgroup.coeSubtype, SetLike.coe_eq_coe] at hgg'
+        simp only [Subgroup.coe_subtype, SetLike.coe_eq_coe] at hgg'
         rw [← hgg']; exact hg'
       --   apply is_maximal_stab'_temp' s hα,
       apply le_of_isPreprimitive s hα
@@ -640,27 +618,27 @@ theorem isMaximalStab'
         rw [MulAction.stabilizer_subgroupOf_eq] at hG'
         exact le_of_lt hG'
       · apply isPreprimitive_of_stabilizer_lt s h0' h1' hs (le_of_lt hα)
-        rw [lt_iff_le_not_le]
+        rw [lt_iff_le_not_ge]
         constructor
         · intro g
           simp only [Subgroup.mem_inf]
           rintro ⟨hg, hg'⟩
           refine And.intro ?_ hg'
-          simp only [Subgroup.mem_map, Subgroup.coeSubtype, exists_prop]
+          simp only [Subgroup.mem_map, Subgroup.coe_subtype, exists_prop]
           use ⟨g, hg'⟩
           constructor
           · apply le_of_lt hG'
             simpa only [mem_stabilizer_iff] using hg
           · rfl
         · intro h
-          rw [lt_iff_le_not_le] at hG' ; apply hG'.right
+          rw [lt_iff_le_not_ge] at hG' ; apply hG'.right
           intro g' hg'
           rw [mem_stabilizer_iff]
           change (g' : Equiv.Perm α) • s = s; rw [← mem_stabilizer_iff]
           apply @inf_le_left (Subgroup (Equiv.Perm α)) _; apply h
           rw [Subgroup.mem_inf]
           apply And.intro _ g'.prop
-          simp only [Subgroup.mem_map, Subgroup.coeSubtype, SetLike.coe_eq_coe, exists_prop, exists_eq_right]
+          simp only [Subgroup.mem_map, Subgroup.coe_subtype, SetLike.coe_eq_coe, exists_prop, exists_eq_right]
           exact hg'
   -- hα : 4 < fintype.card α
   have h0 : 2 ≤ Set.ncard s := by
@@ -675,13 +653,7 @@ theorem isMaximalStab'
 
 theorem three_le {c n : ℕ} (h : 1 ≤ n) (h' : n < c) (hh' : c ≠ 2 * n) : 3 ≤ c :=
   by
-  cases' Nat.eq_or_lt_of_le h with h h
-  · rw [← h] at h' hh'
-    cases' Nat.eq_or_lt_of_le h' with h' h'
-    · exfalso; apply hh' h'.symm
-    exact h'
-  rw [Nat.succ_le_iff]
-  exact lt_of_le_of_lt h h'
+  omega
 
 /-- stabilizer (alternating_group α) s is a maximal subgroup of alternating_group α,
   provided s ≠ ⊥, s ≠ ⊤ and fintype.card α ≠ 2 * fintype.card ↥s) -/
@@ -706,8 +678,9 @@ theorem Stabilizer.isMaximal (s : Set α) (h0 : s.Nonempty) (h1 : sᶜ.Nonempty)
         ext
         simp only [mem_stabilizer_iff, Set.smul_set_singleton, Set.singleton_eq_singleton_iff]
       rw [this]
-      apply hasMaximalStabilizersOfPreprimitive
-      apply AlternatingGroup.isPreprimitive hα
+      rw [Subgroup.isMaximal_def]
+      have := AlternatingGroup.isPreprimitive hα
+      apply IsPreprimitive.isCoatom_stabilizer_of_isPreprimitive
     · obtain ⟨a, ha⟩ := ht
       use a; exact Set.Subsingleton.eq_singleton_of_mem ht' ha
   by_cases h0' : Set.Nontrivial s
@@ -766,7 +739,8 @@ theorem Nat.Combination.isPreprimitive_of_alt (n : ℕ) (h_one_le : 1 ≤ n)
   let s := sn.val
   let hs : s.card = n := sn.prop
   -- have hs : (s : finset α).card = n := s.prop,
-  rw [← maximal_stabilizer_iff_preprimitive (alternatingGroup α) sn]
+  rw [← MulAction.isCoatom_stabilizer_iff_preprimitive (alternatingGroup α) sn,
+    ← Subgroup.isMaximal_def]
   have : stabilizer (alternatingGroup α) sn =
     stabilizer (alternatingGroup α) (s : Set α) := by
     ext g

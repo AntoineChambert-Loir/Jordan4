@@ -17,13 +17,13 @@ import Jordan.Mathlib.Set
 -- import Jordan.Mathlib.Cardinal
 import Jordan.Mathlib.Extensions
 
+import Mathlib.Data.Fintype.Pigeonhole
 import Mathlib.SetTheory.Cardinal.Finite
 import Mathlib.GroupTheory.Index
 import Mathlib.GroupTheory.GroupAction.Embedding
 import Mathlib.GroupTheory.SpecificGroups.Alternating
 import Mathlib.GroupTheory.Perm.List
 import Mathlib.GroupTheory.Perm.Cycle.Concrete
-
 
 open scoped BigOperators Pointwise Cardinal
 
@@ -62,22 +62,7 @@ end Monoid
 section Group
 
 variable (M α : Type _) [Group M] [MulAction M α]
-
-/-- Cardinal of an orbit vs index of stabilizers, in nat.card -/
-theorem card_orbit_eq_stabilizer_index {a : α} :
-  Set.ncard (orbit M a) = (stabilizer M a).index := by
-  rw [← Set.Nat.card_coe_set_eq]
-  apply Nat.card_congr
-  exact orbitEquivQuotientStabilizer M a
-
 variable {α}
-/-- Cardinal vs index of stabilizers, for a pretransitive action, in nat.card -/
-theorem stabilizer_index_of_pretransitive (h : IsPretransitive M α) (a : α) :
-    (stabilizer M a).index = Nat.card α := by
-  rw [← card_orbit_eq_stabilizer_index]
-  convert Set.ncard_univ α
-  exact orbit_eq_univ M a
-
 variable {M}
 
 theorem isPretransitive_of_subgroup {K : Subgroup M} (h : IsPretransitive K α) :
@@ -427,7 +412,7 @@ lemma exists_smul_of_last_eq [hα' : IsPretransitive M α] {n : ℕ} (a : α) (x
     simp only [Fin.castSucc_mk, ne_eq, smul_left_cancel_iff, EmbeddingLike.apply_eq_iff_eq, Fin.mk.injEq]
     exact Fin.ne_of_lt hi
   use {
-    toFun := fun i => ⟨g • x i, (by
+    toFun := fun i => ⟨g • x i.castSucc, (by
       simp
       exact zgx i)⟩
     inj' := fun i j ↦ by
@@ -825,13 +810,13 @@ private theorem IsMultiplyPretransitive.index_of_fixing_subgroup_aux
   rw [hfs]
   rw [Subgroup.index_map]
   rw [(MonoidHom.ker_eq_bot_iff (stabilizer M a).subtype).mpr
-      (by simp only [Subgroup.coeSubtype, Subtype.coe_injective])]
+      (by simp only [Subgroup.coe_subtype, Subtype.coe_injective])]
   simp only [sup_bot_eq, Subgroup.range_subtype]
   have hscard : s.ncard = 1 + t.ncard := by
     rw [hat']
     suffices ¬ a ∈ (Subtype.val '' t) by
       rw [add_comm]
-      convert Set.ncard_insert_of_not_mem this ?_
+      convert Set.ncard_insert_of_notMem this ?_
       rw [Set.ncard_image_of_injective _ Subtype.coe_injective]
       apply Set.toFinite
     intro h
@@ -840,16 +825,17 @@ private theorem IsMultiplyPretransitive.index_of_fixing_subgroup_aux
     simp only [Set.mem_singleton_iff]
     rw [← hb']
   have htcard : t.ncard = k := by
-    rw [← Nat.succ_inj', Nat.succ_eq_add_one, Nat.succ_eq_add_one, ← hs, hscard, add_comm]
+    rw [← Nat.succ_inj, Nat.succ_eq_add_one, Nat.succ_eq_add_one, ← hs, hscard, add_comm]
 
   suffices (fixingSubgroup (stabilizer M a) t).index *
     (Fintype.card α - 1 - t.ncard).factorial =
       (Fintype.card α - 1).factorial by
     · rw [mul_comm] at this
       rw [hscard, mul_comm, ← mul_assoc, mul_comm, Nat.sub_add_eq, this]
-      rw [stabilizer_index_of_pretransitive M hGX a]
+      rw [index_stabilizer_of_transitive M a]
       rw [Nat.card_eq_fintype_card]
       apply Nat.mul_factorial_pred
+      rw [Nat.ne_zero_iff_zero_lt]
       rw [Fintype.card_pos_iff]
       use a
   · rw [add_comm] at hscard
@@ -898,7 +884,7 @@ theorem IsMultiplyPretransitive.isPreprimitive_of_two
   by_cases hα : Subsingleton α
   -- when α is a subsingleton, two-transitivity is vacuous,
   -- but preprimitivity holds trivially
-  · apply IsPreprimitive.on_subsingleton
+  · apply IsPreprimitive.of_subsingleton
   -- The (important) case where α has at least 2 elements
   have hα' : 2 ≤ ENat.card α := by
     rw [← ENat.card_le_one_iff_subsingleton, not_le] at hα
@@ -917,18 +903,16 @@ theorem IsMultiplyPretransitive.isPreprimitive_of_two
     exact h
   · right
     obtain ⟨a, ha, b, hb, h⟩ := h
-    rw [eq_top_iff]
+    rw [← Set.univ_subset_iff]
     intro c _
     by_cases h' : a = c
     · rw [← h']; exact ha
-    · rw [IsBlock.mk_subset] at hB
+    · rw [isBlock_iff_smul_eq_of_mem] at hB
       rw [is_two_pretransitive_iff] at h2
       obtain ⟨g, hga, hgb⟩ := h2 a b a c h h'
-      apply hB ha
-      · rw [← hga]
-        exact Set.smul_mem_smul_set ha
-      · rw [← hgb]
-        exact Set.smul_mem_smul_set hb
+      have := hB ha (by rwa [hga])
+      rw [← this, ← hgb]
+      exact Set.smul_mem_smul_set hb
 
 section Finite
 
@@ -978,7 +962,7 @@ theorem _root_.Equiv.Perm.isMultiplyPretransitive (n : ℕ) :
 /-- The action of the permutation group of α on α is preprimitive -/
 theorem _root_.Equiv.Perm.isPreprimitive : IsPreprimitive (Equiv.Perm α) α := by
   cases subsingleton_or_nontrivial α
-  · exact IsPreprimitive.on_subsingleton
+  · exact IsPreprimitive.of_subsingleton
   apply IsMultiplyPretransitive.isPreprimitive_of_two
   apply Equiv.Perm.isMultiplyPretransitive
 
@@ -1076,7 +1060,7 @@ theorem IsMultiplyPretransitive.alternatingGroup_of_sub_two [DecidableEq α] :
       rw [Equiv.Perm.IsSwap.sign_eq]
       use y'.toFun ⟨n + 1, hg'1⟩; use y'.toFun ⟨n, hg'2⟩
       simp only [toFun_eq_coe, ne_eq, EmbeddingLike.apply_eq_iff_eq, Fin.mk.injEq,
-        add_right_eq_self, one_ne_zero, not_false_eq_true, and_self, g']
+        add_eq_left, one_ne_zero, not_false_eq_true, and_self, g']
     use ⟨g' * g, ?_⟩
     swap
     · rw [Equiv.Perm.mem_alternatingGroup]
@@ -1159,11 +1143,11 @@ theorem alternatingGroup.has_trivial_blocks [DecidableEq α]
     (B : Set α) (hB : IsBlock (alternatingGroup α) B) :
     IsTrivialBlock B := by
   classical
-  cases' le_or_lt (Fintype.card α) 2 with h2 h2
+  cases' le_or_gt (Fintype.card α) 2 with h2 h2
   · exact IsTrivialBlock.of_card_le_2 h2 B
-  cases' le_or_lt (Fintype.card α) 3 with h3 h4
+  cases' le_or_gt (Fintype.card α) 3 with h3 h4
   · have h3' : Fintype.card α = 3 := le_antisymm h3 h2
-    cases' le_or_lt (Fintype.card B) 1 with h1 h2
+    cases' le_or_gt (Fintype.card B) 1 with h1 h2
     · apply Or.intro_left
       rw [← Set.subsingleton_coe, ← Fintype.card_le_one_iff_subsingleton]
       exact h1
@@ -1181,15 +1165,14 @@ theorem alternatingGroup.has_trivial_blocks [DecidableEq α]
           constructor
           · intro _; exact Finset.mem_univ c
           · intro _; exact h c
-        rw [lt_iff_not_ge] at h2 ; apply h2; rw [ge_iff_le]
+        rw [lt_iff_not_ge] at h2 ; apply h2
         rw [← Finset.card_eq_iff_eq_univ] at this
         rw [← this]
         rw [Finset.card_pair hab]
       obtain ⟨c, hc⟩ := this
       simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hc
       suffices ({a, b, c} : Finset α) = Finset.univ by
-        rw [eq_top_iff]
-        rw [Set.top_eq_univ, ← Finset.coe_univ, ← this]
+        rw [← Set.univ_subset_iff, ← Finset.coe_univ, ← this]
         intro x hx
         simp only [Finset.coe_insert, Finset.coe_singleton, Set.mem_insert_iff,
           Set.mem_singleton_iff] at hx
@@ -1210,12 +1193,10 @@ theorem alternatingGroup.has_trivial_blocks [DecidableEq α]
           rw [← this]
           use b
           apply And.intro hb
-          change (Equiv.swap a b * Equiv.swap c b) • b = c
-          simp only [Equiv.Perm.smul_def, Equiv.Perm.coe_mul, Function.comp_apply]
-          rw [Equiv.swap_apply_right]
-          rw [Equiv.swap_apply_of_ne_of_ne hc.left hc.right]
+          simp [g, Equiv.Perm.smul_def, Equiv.swap_apply_right,
+            Equiv.swap_apply_of_ne_of_ne hc.left hc.right]
         -- g • B = B
-        apply hB.def_mem ha
+        apply hB.smul_eq_of_mem ha
         change (Equiv.swap a b * Equiv.swap c b) • a ∈ B
         simp only [Equiv.Perm.smul_def, Equiv.Perm.coe_mul, Function.comp_apply]
         rw [Equiv.swap_apply_of_ne_of_ne (ne_comm.mp hc.left) hab]
@@ -1223,13 +1204,14 @@ theorem alternatingGroup.has_trivial_blocks [DecidableEq α]
         exact hb
       -- {a, b, c} = Finset.univ
       rw [← Finset.card_eq_iff_eq_univ, h3']
-      rw [Finset.card_insert_of_not_mem]
+      rw [Finset.card_insert_of_notMem]
       rw [Finset.card_pair (ne_comm.mp hc.right)]
       simp only [Finset.mem_insert, Finset.mem_singleton, not_or]
       apply And.intro hab
       exact ne_comm.mp hc.left
   -- IsTrivialBlock hB
-  apply IsPreprimitive.has_trivial_blocks ?_ hB
+  suffices IsPreprimitive (alternatingGroup α) α by
+    apply IsPreprimitive.isTrivialBlock_of_isBlock hB
   apply IsMultiplyPretransitive.isPreprimitive_of_two
   apply isMultiplyPretransitive_of_higher
   apply IsMultiplyPretransitive.alternatingGroup_of_sub_two

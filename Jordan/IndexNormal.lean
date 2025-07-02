@@ -99,14 +99,13 @@ theorem alternatingGroup.isCommutative_of_order_three {α : Type _} [Fintype α]
 private theorem aux_dvd_lemma {r p : ℕ} (hp : p.Prime) (h : r ∣ Nat.factorial p)
     (hr : ∀ {l : ℕ} (_ : l.Prime) (_ : l ∣ r), p ≤ l) : r ∣ p := by
   rw [← Nat.Coprime.dvd_mul_right _]
-  · rw [Nat.mul_factorial_pred (Nat.Prime.pos hp)]
+  · rw [Nat.mul_factorial_pred hp.ne_zero]
     exact h
   rw [Nat.coprime_iff_gcd_eq_one]
   by_contra h
   obtain ⟨l, hl, hl'⟩ := Nat.exists_prime_and_dvd h
   rw [Nat.dvd_gcd_iff, Nat.Prime.dvd_factorial hl] at hl'
-  apply (lt_iff_not_ge p.pred p).mp (Nat.pred_lt (Nat.Prime.ne_zero hp))
-  rw [Nat.pred_eq_sub_one]; rw [ge_iff_le]
+  apply lt_iff_not_ge.mp (Nat.sub_one_lt (Nat.Prime.ne_zero hp))
   exact le_trans (hr hl hl'.left) hl'.right
 
 /-- A subgroup of a finite group whose index is the smallest prime factor is normal -/
@@ -166,7 +165,7 @@ theorem Equiv.Perm.is_prod_swap_list (g : Equiv.Perm α) :
   induction' g using Equiv.Perm.swap_induction_on with f x y hxy hf
   · use List.nil
     constructor
-    · intro s hs; exfalso; exact List.not_mem_nil s hs
+    · intro s hs; exfalso; exact List.not_mem_nil hs
     · simp only [List.prod_nil]
   · obtain ⟨l, hl, hf⟩ := hf
     use Equiv.swap x y::l

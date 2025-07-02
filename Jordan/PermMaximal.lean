@@ -10,7 +10,6 @@ import Mathlib.Tactic.Group
 import Mathlib.GroupTheory.Solvable
 import Mathlib.GroupTheory.GroupAction.SubMulAction
 import Mathlib.Order.Minimal
-import Jordan.Mathlib.Alternating
 import Jordan.Mathlib.GroupTheory.Subgroup.Basic
 import Jordan.Mathlib.Stabilizer
 import Jordan.Mathlib.Set
@@ -52,7 +51,7 @@ theorem subgroup_of_group_of_order_two
     {G : Type _} [Group G] [Fintype G] (hG : Fintype.card G = 2)
     (H : Subgroup G) : H = ⊥ ∨ H = ⊤ := by
   classical
-  cases le_or_lt (Fintype.card H) 1 with
+  cases le_or_gt (Fintype.card H) 1 with
   | inl h =>
     apply Or.intro_left
     apply Subgroup.eq_bot_of_card_le
@@ -230,11 +229,11 @@ theorem has_swap_of_lt_stabilizer (s : Set α) (G : Subgroup (Equiv.Perm α))
     constructor
     rw [swap_isSwap_iff]; exact h
     apply swap_mem_stabilizer ha hb
-  cases' lt_or_le 1 (s.ncard) with h1 h1'
+  cases' lt_or_ge 1 (s.ncard) with h1 h1'
   · obtain ⟨g, hg, hg'⟩ := this s h1
     use g; apply And.intro hg
     exact le_of_lt hG hg'
-  cases' lt_or_le 1 sᶜ.ncard with h1c h1c'
+  cases' lt_or_ge 1 sᶜ.ncard with h1c h1c'
   · obtain ⟨g, hg, hg'⟩ := this sᶜ h1c
     use g; apply And.intro hg
     rw [stabilizer_compl] at hg'
@@ -279,7 +278,7 @@ theorem _root_.MulAction.isTrivialBlock_or_2_mul_ncard_le_card  {G : Type*} [Gro
     {B : Set α} (hB : IsBlock G B) :
     IsTrivialBlock B ∨ (2 * Set.ncard B ≤ Nat.card α) := by
   by_cases hBne : Set.Nonempty B
-  · obtain ⟨m, hm⟩ := ncard_of_block_divides hB hBne
+  · obtain ⟨m, hm⟩ := hB.ncard_dvd_card hBne
     match m with
     | 0 =>
       left; left
@@ -288,7 +287,7 @@ theorem _root_.MulAction.isTrivialBlock_or_2_mul_ncard_le_card  {G : Type*} [Gro
     | 1 =>
       left; right
       simp only [mul_one] at hm
-      rw [Set.eq_top_iff_ncard, ← hm, Nat.card_eq_fintype_card]
+      rw [← Set.top_eq_univ, Set.eq_top_iff_ncard, ← hm, Nat.card_eq_fintype_card]
     | m + 2 =>
       right
       rw [hm, mul_comm, add_comm, mul_add]
@@ -377,19 +376,19 @@ theorem isMaximalStab' (s : Set α) (h0 : s.Nonempty) (h1 : sᶜ.Nonempty)
       apply hB_ne_sc B hB
       apply Set.Subset.antisymm hBsc
       intro x hx
-      rw [← Subtype.coe_mk x _, ← Set.mem_preimage, hB', Set.top_eq_univ]
+      rw [← Subtype.coe_mk x _, ← Set.mem_preimage, hB']
       apply Set.mem_univ
       exact hx
     -- IsTrivialBlock (Subtype.val ⁻¹' B : Set (sᶜ : Set α)),
     suffices IsPreprimitive (stabilizer G (sᶜ : Set α)) (sᶜ : Set α) by
-      refine IsPreprimitive.has_trivial_blocks this ?_
+      refine IsPreprimitive.isTrivialBlock_of_isBlock (G := stabilizer G (sᶜ : Set α)) ?_
       -- is_block (coe ⁻¹' B : set (sᶜ : set α))
       let φ' : stabilizer G (sᶜ : Set α) → G := Subtype.val
       let f' : (sᶜ : Set α) →ₑ[φ'] α := {
         toFun := Subtype.val
         map_smul' := fun ⟨m, _⟩ x => by
           simp only [SMul.smul_stabilizer_def, φ'] }
-      apply MulAction.IsBlock_preimage f' hB
+      apply hB.preimage f'
     -- is_preprimitive (stabilizer G (sᶜ : set α)) (sᶜ : set α)
     let φ : stabilizer G (sᶜ : Set α) → Equiv.Perm (sᶜ : Set α) := MulAction.toPerm
     let f : (sᶜ : Set α) →ₑ[φ] (sᶜ : Set α) := {
@@ -432,7 +431,6 @@ theorem isMaximalStab' (s : Set α) (h0 : s.Nonempty) (h1 : sᶜ.Nonempty)
           rw [← Subtype.coe_mk x _]
           rw [← Set.mem_preimage]
           rw [hB']
-          rw [Set.top_eq_univ]
           apply Set.mem_univ
           exact hx
         have : ∃ g' ∈ G, g' • s ≠ s := by
@@ -443,7 +441,7 @@ theorem isMaximalStab' (s : Set α) (h0 : s.Nonempty) (h1 : sᶜ.Nonempty)
           exact le_of_lt hG
           intro g' hg'; rw [mem_stabilizer_iff]; exact h g' hg'
         obtain ⟨g', hg', hg's⟩ := this
-        cases' IsBlock.def_one.mp hB ⟨g', hg'⟩ with h h
+        cases' hB.smul_eq_or_disjoint ⟨g', hg'⟩ with h h
         · -- case g' • B = B : absurd, since B = s and choice of g'
           exfalso
           apply hg's; rw [← hBs']; exact h
@@ -453,20 +451,20 @@ theorem isMaximalStab' (s : Set α) (h0 : s.Nonempty) (h1 : sᶜ.Nonempty)
             apply Function.Bijective.injective
             apply MulAction.bijective
           apply hB_not_le_sc ((⟨g', hg'⟩ : G) • B)
-          exact IsBlock_of_block _ hB
+          exact hB.translate _
           rw [← hBs']
           apply Disjoint.subset_compl_right
           exact h
       -- IsTrivialBlock (coe ⁻¹' B : set s),
     suffices IsPreprimitive (stabilizer G s) s by
-      apply IsPreprimitive.has_trivial_blocks this
+      apply IsPreprimitive.isTrivialBlock_of_isBlock (G := stabilizer G s)
       -- is_block (coe ⁻¹' B : set s)
       let φ' : stabilizer G s → G := Subtype.val
       let f' : s →ₑ[φ'] α := {
         toFun := Subtype.val
         map_smul' := fun ⟨m, _⟩ x => by
           simp only [SMul.smul_stabilizer_def, φ'] }
-      apply MulAction.IsBlock_preimage f' hB
+      apply hB.preimage f'
     -- IsPreprimitive (stabilizer G s) s
     let φ : stabilizer G s → Equiv.Perm s := MulAction.toPerm
     let f : s →ₑ[φ] s := {
@@ -492,10 +490,10 @@ theorem isMaximalStab' (s : Set α) (h0 : s.Nonempty) (h1 : sᶜ.Nonempty)
   rw [or_iff_not_imp_left]
   intro hB'
   obtain ⟨a, ha, ha'⟩ :=
-    Set.not_subset_iff_exists_mem_not_mem.mp fun h => hB' ((hB_not_le_sc B hB) h)
-  rw [Set.not_mem_compl_iff] at ha'
+    Set.not_subset_iff_exists_mem_notMem.mp fun h => hB' ((hB_not_le_sc B hB) h)
+  rw [Set.notMem_compl_iff] at ha'
   obtain ⟨b, hb, hb'⟩ :=
-    Set.not_subset_iff_exists_mem_not_mem.mp fun h => hB' ((hB_not_le_s B hB) h)
+    Set.not_subset_iff_exists_mem_notMem.mp fun h => hB' ((hB_not_le_s B hB) h)
   rw [← Set.mem_compl_iff] at hb'
   have hsc_le_B : sᶜ ⊆ B := by
     intro x hx'
@@ -505,7 +503,7 @@ theorem isMaximalStab' (s : Set α) (h0 : s.Nonempty) (h1 : sᶜ.Nonempty)
         rw [← hkbx, ← this, Set.smul_mem_smul_set_iff]
         exact hb
       -- k • B = B,
-      apply or_iff_not_imp_right.mp (IsBlock.def_one.mp hB ⟨k, _⟩)
+      apply or_iff_not_imp_right.mp (hB.smul_eq_or_disjoint ⟨k, _⟩)
       · rw [Set.not_disjoint_iff_nonempty_inter]
         change (k • B ∩ B).Nonempty
         use a
@@ -538,7 +536,7 @@ theorem isMaximalStab' (s : Set α) (h0 : s.Nonempty) (h1 : sᶜ.Nonempty)
         exact h1
       simp only [Nat.card_eq_fintype_card, ENat.card_eq_coe_fintype_card, le_refl]
   -- Conclusion of the proof : B = ⊤
-  rw [eq_top_iff]
+  rw [← Set.univ_subset_iff]
   intro x _
   obtain ⟨b, hb⟩ := h1
   obtain ⟨⟨g, hg⟩, hgbx : g • b = x⟩ := exists_smul_eq G b x
@@ -546,7 +544,7 @@ theorem isMaximalStab' (s : Set α) (h0 : s.Nonempty) (h1 : sᶜ.Nonempty)
     rw [← hgbx, ← this, Set.smul_mem_smul_set_iff]
     exact hsc_le_B hb
   -- g • B = B,
-  apply or_iff_not_imp_right.mp (IsBlock.def_one.mp hB ⟨g, hg⟩)
+  apply or_iff_not_imp_right.mp (hB.smul_eq_or_disjoint ⟨g, hg⟩)
   rw [Set.not_disjoint_iff_nonempty_inter]
   change (g • B ∩ B).Nonempty
   apply Set.ncard_pigeonhole
@@ -626,7 +624,7 @@ theorem Nat.Combination_isPreprimitive
   let s := sn.val
   let hs : s.card = n := sn.prop
   -- have hs : (s : finset α).card = n := s.prop,
-  rw [← maximal_stabilizer_iff_preprimitive (Equiv.Perm α) sn]
+  rw [← MulAction.isCoatom_stabilizer_iff_preprimitive (Equiv.Perm α) sn, ← Subgroup.isMaximal_def]
   have : stabilizer (Equiv.Perm α) sn =
       stabilizer (Equiv.Perm α) (s : Set α) := by
     ext g

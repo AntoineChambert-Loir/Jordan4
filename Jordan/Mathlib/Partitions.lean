@@ -38,7 +38,6 @@ variable {α : Type _}
 
 open scoped BigOperators
 
-example (s t : Set α) : s ∩ t = t ∩ s := by exact Set.inter_comm s t
 /-- A partion of a type induces partitions on subsets -/
 theorem Setoid.isPartition_on {α : Type _} {P : Set (Set α)}
     (hP : Setoid.IsPartition P) (s : Set α) :
@@ -134,7 +133,7 @@ theorem Setoid.IsPartition.card_set_eq_sum_parts {α : Type _} [Fintype α] (s :
     rw [Setoid.IsPartition.sUnion_eq_univ hP]
     exact (Set.inter_univ s).symm
   · intro t ht u hu htu
-    simp only [Set.mem_toFinset] at ht hu
+    simp only [Set.coe_toFinset] at ht hu
     simp only [← Finset.disjoint_coe, Set.coe_toFinset]
     exact
       Set.disjoint_of_subset Set.inter_subset_right Set.inter_subset_right

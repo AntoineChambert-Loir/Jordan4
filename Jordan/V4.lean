@@ -4,6 +4,7 @@ Authors: ACL
 
 ! This file was ported from Lean 3 source module V4
 -/
+import Mathlib.Algebra.Algebra.Defs
 import Mathlib.GroupTheory.SpecificGroups.Alternating
 import Mathlib.GroupTheory.Abelianization
 import Mathlib.GroupTheory.Sylow
@@ -255,7 +256,7 @@ theorem V4_is_of_exponent_two (hα4 : Fintype.card α = 4) :
     norm_num
 
 theorem V4_isCommutative (hα4 : Fintype.card α = 4) :
-    (V4 α).IsCommutative := by
+    IsMulCommutative (V4 α) := by
   refine { is_comm := isCommutative_of_exponent_two (V4_is_of_exponent_two α hα4) }
 
 theorem Subgroup.quotient_isCommutative_iff_commutator_le {G : Type _} [Group G] (H : Subgroup G)
@@ -288,7 +289,7 @@ theorem center_bot (hα4 : 4 ≤ Fintype.card α) :
   simp only [Subgroup.mem_bot]
   simp only [← Subtype.coe_inj, Subgroup.coe_mk, Subgroup.coe_one]
   rw [← Equiv.Perm.support_eq_empty_iff]
-  rw [Finset.eq_empty_iff_forall_not_mem]
+  rw [Finset.eq_empty_iff_forall_notMem]
   intro a ha; let b := g a
   have hab : b ≠ a := by simp only [b]; rw [← Equiv.Perm.mem_support]; exact ha
   have : ({a, b} : Finset α)ᶜ.Nonempty :=

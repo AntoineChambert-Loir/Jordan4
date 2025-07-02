@@ -7,7 +7,6 @@ Authors: Antoine Chambert-Loir
 -/
 import Mathlib.GroupTheory.GroupAction.SubMulAction
 import Mathlib.GroupTheory.SpecificGroups.Alternating
-import Jordan.Mathlib.Alternating
 import Jordan.IndexNormal
 import Jordan.Primitive
 import Jordan.MultipleTransitivity
@@ -312,7 +311,7 @@ theorem Subgroup.closure_subgroupOf_eq {G : Type _} [Group G]
     Subgroup.closure (N.subtype ⁻¹' s) = (Subgroup.closure s).subgroupOf N := by
   dsimp only [Subgroup.subgroupOf]
   have hN : Function.Injective N.subtype := by
-    simp only [Subgroup.coeSubtype, Subtype.coe_injective]
+    simp only [Subgroup.coe_subtype, Subtype.coe_injective]
   apply Subgroup.map_injective hN
   rw [Subgroup.map_closure_eq]
   suffices N.subtype '' (N.subtype ⁻¹' s) = s by
@@ -320,7 +319,7 @@ theorem Subgroup.closure_subgroupOf_eq {G : Type _} [Group G]
     rw [Subgroup.map_comap_eq]
     simp only [Subgroup.range_subtype, right_eq_inf, Subgroup.closure_le]
     exact hs
-  rw [Set.image_preimage_eq_inter_range, Subgroup.coeSubtype, Subtype.range_coe_subtype]
+  rw [Set.image_preimage_eq_inter_range, Subgroup.coe_subtype, Subtype.range_coe_subtype]
   exact Set.inter_eq_self_of_subset_left hs
 
 theorem closure_three_cycles_alternating_eq_top :
@@ -335,7 +334,7 @@ theorem closure_three_cycles_alternating_eq_top :
       ← Subgroup.comap_top (alternatingGroup α).subtype,
       Subgroup.map_comap_eq, Subgroup.range_subtype, inf_top_eq]
   · ext g
-    simp only [Subgroup.coeSubtype, Set.mem_image, Set.mem_setOf_eq]
+    simp only [Subgroup.coe_subtype, Set.mem_image, Set.mem_setOf_eq]
     constructor
     rintro ⟨k, hk, rfl⟩; exact hk
     intro hg
@@ -378,7 +377,7 @@ theorem Iw_is_generator_alt :
     {g : alternatingGroup α | (g : Equiv.Perm α).IsThreeCycle} =
       (alternatingGroup α).subtype ⁻¹' {g : Equiv.Perm α | g.IsThreeCycle} := by
     ext g
-    simp only [Subgroup.coeSubtype, Set.preimage_setOf_eq]
+    simp only [Subgroup.coe_subtype, Set.preimage_setOf_eq]
   have lemma2 : {g : Equiv.Perm α | g.IsThreeCycle} ≤ alternatingGroup α := by
     intro k hk
     apply Equiv.Perm.IsThreeCycle.mem_alternatingGroup
@@ -413,11 +412,11 @@ def Iw3 : IwasawaStructure (alternatingGroup α) (Nat.Combination α 3) where
     (Equiv.Perm.ofSubtype : Equiv.Perm (s : Finset α) →* Equiv.Perm α)
       (alternatingGroup (s : Finset α))).subgroupOf (alternatingGroup α)
   is_comm := fun ⟨s, hs⟩ => by
-    have : (alternatingGroup (s : Finset α)).IsCommutative :=
+    have : IsMulCommutative (alternatingGroup (s : Finset α)) :=
       { is_comm := by
           apply alternatingGroup.isCommutative_of_order_three
           rw [Fintype.card_coe]; exact hs }
-    apply Subgroup.subgroupOf_isCommutative _
+    apply Subgroup.subgroupOf_isMulCommutative _
     -- apply Subgroup.map_isCommutative (alternatingGroup (s : Finset α))
   is_conj := fun g ⟨s, _⟩ => Iw_is_conj_alt s g
   is_generator := Iw_is_generator_alt
@@ -431,7 +430,7 @@ theorem is_normal_subgroup_iff_of_ne_6 {α : Type _} [DecidableEq α] [Fintype �
   apply Or.intro_left; exact hN
   apply Or.intro_right
   rw [eq_top_iff]
-  rw [← alternatingGroup_is_perfect hα]
+  rw [← commutator_alternatingGroup_eq_top hα]
   apply commutator_le_iwasawa _ Iw3 hnN
   · intro h
     obtain ⟨g, hgN, hg⟩ := N.nontrivial_iff_exists_ne_one.mp hN
@@ -446,7 +445,8 @@ theorem is_normal_subgroup_iff_of_ne_6 {α : Type _} [DecidableEq α] [Fintype �
       exact this ⟨g, hgN⟩
     rw [h, Set.top_eq_univ]
     apply Set.mem_univ
-  · apply IsPreprimitive.isQuasipreprimitive
+  · suffices IsPreprimitive (alternatingGroup α) (Nat.Combination α 3) by
+      apply IsPreprimitive.isQuasiPreprimitive
     apply alternatingGroup.Nat.Combination.isPreprimitive_of_alt 3
     norm_num
     exact lt_of_lt_of_le (by norm_num) hα
@@ -525,7 +525,7 @@ theorem Iw4T_is_conj (g : alternatingGroup α) (s : Finset α) (_ : s.card = 4) 
       rw [Subgroup.map_top_of_surjective]
       exact MulEquiv.surjective _
     · ext ⟨k, hk⟩ x
-      simp only [Submonoid.coe_subtype, MonoidHom.coe_comp, Subgroup.coeSubtype,
+      simp only [Submonoid.coe_subtype, MonoidHom.coe_comp, Subgroup.coe_subtype,
         Function.comp_apply, MulEquiv.coe_toMonoidHom, coe_mul]
       have := Equiv.Perm.IwConj'_eq_apply (rfl : _ = ↑g • s) k
       rw [DFunLike.ext_iff] at this
@@ -542,7 +542,6 @@ theorem isSwap_iff_cycleType_eq {g : Equiv.Perm α} :
     rw [Equiv.Perm.IsCycle.cycleType (Equiv.Perm.IsSwap.isCycle hg)]
     rw [← card_support_eq_two] at hg
     rw [hg]
-    simp only [Multiset.coe_singleton]
   · intro hg
     suffices hg' : g.IsCycle by
       rw [Equiv.Perm.IsCycle.cycleType hg'] at hg
@@ -652,16 +651,16 @@ theorem closure_perm22_eq_top (hα : 5 ≤ Fintype.card α) :
   intro n
   induction' n with n hrec
   · intro l _ hn
-    simp only [Nat.zero_eq, MulZeroClass.mul_zero, List.length_eq_zero] at hn
+    simp only [Nat.zero_eq, MulZeroClass.mul_zero, List.length_eq_zero_iff] at hn
     rw [hn, List.prod_nil]
     refine one_mem _
   · intro l hl hn
     suffices 2 * n.succ = (2 * n).succ.succ by
       rw [this] at hn
       obtain ⟨a, l1, rfl⟩ := l.exists_of_length_succ hn
-      simp only [List.length, Nat.succ_inj'] at hn
+      simp only [List.length, Nat.succ_inj] at hn
       obtain ⟨b, l2, rfl⟩ := l1.exists_of_length_succ hn
-      simp only [List.length, Nat.succ_inj'] at hn
+      simp only [List.length, Nat.succ_inj] at hn
       simp only [List.prod_cons, ← mul_assoc]
       refine Subgroup.mul_mem _ ?_ ?_
       · simp only [List.mem_cons, forall_eq_or_imp] at hl
@@ -686,7 +685,7 @@ theorem closure_perm22_alternating_eq_top (hα : 5 ≤ Fintype.card α) :
       rw [closure_perm22_eq_top hα]
       rw [← Subgroup.comap_top (alternatingGroup α).subtype, Subgroup.map_comap_eq, Subgroup.range_subtype, inf_top_eq]
     · ext g
-      simp only [Subgroup.coeSubtype, Set.mem_image, Set.mem_setOf_eq]
+      simp only [Subgroup.coe_subtype, Set.mem_image, Set.mem_setOf_eq]
       constructor
       rintro ⟨k, hk, rfl⟩; exact hk
       intro hg
@@ -694,7 +693,7 @@ theorem closure_perm22_alternating_eq_top (hα : 5 ≤ Fintype.card α) :
       rw [Equiv.Perm.mem_alternatingGroup, Equiv.Perm.sign_of_cycleType, hg]
       norm_num
       decide
-  simp only [Subgroup.coeSubtype, Subtype.coe_injective]
+  simp only [Subgroup.coe_subtype, Subtype.coe_injective]
 
 theorem is_perm22_exists_of_subtype (g : alternatingGroup α)
     (hg : (g : Equiv.Perm α).cycleType = {2, 2}) :
@@ -707,7 +706,7 @@ theorem is_perm22_exists_of_subtype (g : alternatingGroup α)
   simp only [Iw4T]
   rw [Subgroup.mem_subgroupOf]
   simp only [Subgroup.mem_map]
-  suffices hk : ∀ (x : α), x ∈ (g : Equiv.Perm α).support ↔ _ by
+  suffices hk : ∀ (x : α), _  ↔ x ∈ (g : Equiv.Perm α).support by
     let k : Equiv.Perm (g : Equiv.Perm α).support :=
       Equiv.Perm.subtypePerm (g : Equiv.Perm α) hk
     -- fun a => by simp only [Equiv.Perm.apply_mem_support]
@@ -724,7 +723,7 @@ theorem is_perm22_exists_of_subtype (g : alternatingGroup α)
           rw [V4_carrier_eq _ hs4]
           apply Or.intro_right
           rw [that, hg]
-          simp only [MonoidHom.coe_comp, Subgroup.coeSubtype, Function.comp_apply, Subgroup.coe_mk]
+          simp only [MonoidHom.coe_comp, Subgroup.coe_subtype, Function.comp_apply, Subgroup.coe_mk]
           exact this
       · suffices that : cycleType k = cycleType (ofSubtype k : Equiv.Perm α) by
           rw [that, this]
@@ -733,7 +732,7 @@ theorem is_perm22_exists_of_subtype (g : alternatingGroup α)
     · apply Equiv.Perm.ofSubtype_subtypePerm
       · intro a; simp only [Equiv.Perm.mem_support, imp_self]
   · intro x
-    exact Iff.symm apply_mem_support
+    exact apply_mem_support
 
 theorem Iw4_is_generator_alt (hα : 5 ≤ Fintype.card α) :
     (iSup fun s : Nat.Combination α 4 => Iw4T (s : Finset α)) = ⊤ :=
@@ -743,7 +742,7 @@ theorem Iw4_is_generator_alt (hα : 5 ≤ Fintype.card α) :
   have lemma1 :
     {g : alternatingGroup α | (g : Equiv.Perm α).cycleType = {2, 2}} =
       (alternatingGroup α).subtype ⁻¹' {g : Equiv.Perm α | g.cycleType = {2, 2}} := by
-    ext g; simp only [Subgroup.coeSubtype, Set.preimage_setOf_eq]
+    ext g; simp only [Subgroup.coe_subtype, Set.preimage_setOf_eq]
   have lemma2 : {g : Equiv.Perm α | g.cycleType = {2, 2}} ≤ alternatingGroup α := by
     intro k hk
     simp only [Set.mem_setOf_eq] at hk
@@ -763,7 +762,7 @@ theorem Iw4_is_generator_alt (hα : 5 ≤ Fintype.card α) :
     rintro ⟨k, hk, rfl⟩
     simp only [SetLike.mem_coe] at hk
     rw [Equiv.Perm.mem_alternatingGroup]
-    simp only [MonoidHom.coe_comp, Subgroup.coeSubtype, sign_ofSubtype]
+    simp only [MonoidHom.coe_comp, Subgroup.coe_subtype, sign_ofSubtype]
     simp only [Function.comp_apply, sign_ofSubtype]
     convert mem_alternatingGroup.mp (Subtype.prop k)
   · -- closure ≤ supr
@@ -779,10 +778,10 @@ def Iw4 (hα : 5 ≤ Fintype.card α) : IwasawaStructure (alternatingGroup α) (
   T s := Iw4T (s : Finset α)
   is_comm := fun ⟨s, hs⟩ => by
     have hs' : Fintype.card (s : Finset α) = 4 := by rw [Fintype.card_coe]; exact hs
-    have : (commutator (alternatingGroup (s : Finset α))).IsCommutative := by
+    have : IsMulCommutative (commutator (alternatingGroup (s : Finset α))) := by
       rw [← V4_eq_commutator _ hs']
       apply V4_isCommutative _ hs'
-    apply Subgroup.subgroupOf_isCommutative _
+    apply Subgroup.subgroupOf_isMulCommutative _
   is_conj := fun g ⟨s, hs⟩ => Iw4T_is_conj g s hs
   is_generator := Iw4_is_generator_alt hα
 
@@ -798,10 +797,11 @@ theorem normal_subgroups_6
     {N : Subgroup (alternatingGroup α)} (hnN : N.Normal) (ntN : Nontrivial N) :
     N = ⊤ := by
   rw [eq_top_iff]
-  rw [← alternatingGroup_is_perfect hα]
+  rw [← commutator_alternatingGroup_eq_top hα]
   refine commutator_le_iwasawa ?_ Iw3 hnN ?_
   · -- quasipreprimitive action
-    apply IsPreprimitive.isQuasipreprimitive
+    suffices IsPreprimitive (alternatingGroup α) (Nat.Combination α 3) by
+      apply IsPreprimitive.isQuasiPreprimitive
     apply Nat.Combination.isPreprimitive_of_alt
     norm_num
     apply lt_of_lt_of_le _ hα; norm_num
@@ -831,10 +831,11 @@ theorem normal_subgroups_8 {α : Type _} [DecidableEq α] [Fintype α]
     (hnN : N.Normal) (ntN : Nontrivial N) : N = ⊤ :=
   by
   rw [eq_top_iff]
-  rw [← alternatingGroup_is_perfect hα]
+  rw [← commutator_alternatingGroup_eq_top hα]
   refine commutator_le_iwasawa ?_ (Iw4 hα) hnN ?_
   · -- quasipreprimitive action
-    apply IsPreprimitive.isQuasipreprimitive
+    suffices IsPreprimitive (alternatingGroup α) (Nat.Combination α 4) by
+      apply IsPreprimitive.isQuasiPreprimitive
     apply Nat.Combination.isPreprimitive_of_alt
     norm_num
     apply lt_of_lt_of_le _ hα; norm_num

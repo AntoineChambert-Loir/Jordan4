@@ -9,9 +9,9 @@ import Mathlib.Tactic.Basic
 import Mathlib.Tactic.Group
 import Mathlib.GroupTheory.Solvable
 import Mathlib.GroupTheory.GroupAction.SubMulAction
+import Mathlib.GroupTheory.SpecificGroups.Alternating.Centralizer
 import Jordan.Mathlib.Set
 import Jordan.Mathlib.GroupTheory.Subgroup.Basic
-import Jordan.Mathlib.Alternating
 import Jordan.MulActionCombination
 import Jordan.Jordan
 import Jordan.PermMaximal
@@ -61,7 +61,7 @@ lemma IwasawaT'_isConj (s : Finset α) (g : Equiv.Perm α) :
   intro x
   simp only [toPerm_apply]
   rw [← Set.mem_smul_set_iff_inv_smul_mem]
-  simp only [Set.mem_compl_iff, Perm.smul_def, smul_compl_set, MulAut.smul_def,
+  simp only [Set.mem_compl_iff, Perm.smul_def, Set.smul_set_compl, MulAut.smul_def,
     MulAut.conj_inv_apply, coe_mul, Function.comp_apply, apply_inv_self,
     EmbeddingLike.apply_eq_iff_eq]
 
@@ -97,14 +97,14 @@ lemma Equiv.Perm.ofSubtype_range_eq (s : Set α) [DecidablePred fun a ↦ a ∈ 
       exact h x
     intro x
     rw [← Equiv.Perm.smul_def]
-    nth_rewrite 2 [hks]
+    nth_rewrite 1 [hks]
     rw [Set.smul_mem_smul_set_iff]
 
 lemma _root_.MulAction.smul_compl_set_eq {G α : Type*} [Group G] [MulAction G α]
     (s : Set α) (g : G) :
     (g • s)ᶜ = g • sᶜ := by
   ext k
-  simp only [Set.mem_compl_iff, smul_compl_set]
+  simp only [Set.mem_compl_iff, Set.smul_set_compl]
 
 
 lemma this1 (G H : Type*) [Group H] [Group G] (f : H →* G) (g : G) :
@@ -123,7 +123,7 @@ theorem IwasawaT_is_conj' (s : Finset α) (g : Equiv.Perm α) :
   unfold IwasawaT
   unfold Iwt
   simp only [Equiv.Perm.ofSubtype_range_eq]
-  simp only [Finset.coe_smul_finset, ← smul_compl_set]
+  simp only [Finset.coe_smul_finset, ← Set.smul_set_compl]
   apply Equiv.Perm.fixingSubgroup_conj
 
 omit [Fintype α] in
@@ -188,7 +188,7 @@ def iwasawa_two : IwasawaStructure (Equiv.Perm α) (Nat.Combination α 2) where
       let _ : CommGroup (Perm s) :=
       { __ := (inferInstance : Group (Perm s)),
         mul_comm := this.comm }
-      apply MonoidHom.range_isCommutative
+      apply MonoidHom.range_isMulCommutative
     rw [Equiv.Perm.isCommutative_iff]
     apply le_of_eq
     simp only [Finset.mem_coe, Fintype.card_coe]
@@ -218,10 +218,11 @@ the only nontrivial normal sugroup of (perm α) is the alternating_group. -/
 theorem Equiv.Perm.normal_subgroups {α : Type _} [DecidableEq α] [Fintype α]
     (hα : 5 ≤ Fintype.card α) {N : Subgroup (Equiv.Perm α)} (hnN : N.Normal) (ntN : Nontrivial N) :
     alternatingGroup α ≤ N := by
-  rw [← alternatingGroup.commutator_group_eq hα]
+  rw [← alternatingGroup.commutator_perm_eq hα]
   refine commutator_le_iwasawa ?_ iwasawa_two hnN ?_
   · -- quasipreprimitive action
-    apply IsPreprimitive.isQuasipreprimitive
+    suffices IsPreprimitive (Perm α) (Nat.Combination α 2) by
+      apply IsPreprimitive.isQuasiPreprimitive
     apply Nat.Combination_isPreprimitive
     norm_num
     apply lt_of_lt_of_le _ hα; norm_num
